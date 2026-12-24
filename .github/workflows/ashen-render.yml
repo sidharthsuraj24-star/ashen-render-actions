@@ -14,49 +14,54 @@ permissions:
 
 jobs:
   render:
-    runs-on: windows-latest
+    # Ubuntu, not Windows: GitHub-hosted Windows runners have no GPU driver,
+    # so OpenGL falls back to Microsoft GDI Generic 1.1 and Ashen's
+    # create_standalone_context(require=330) fails in the doctor step.
+    # Mesa llvmpipe on Ubuntu gives software OpenGL 4.5 (proven locally).
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      PYTHONPATH: ${{ github.workspace }}/ashen/Ashen Core/src
     steps:
       - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
 
-      - name: Download Ashen Core release ZIP
-        shell: pwsh
+      - name: Install Mesa software OpenGL and Xvfb
         run: |
-          Invoke-WebRequest -Uri "https://github.com/nkieswetter/ashen-engine/releases/download/v0.1.0rc6/Ashen-Core-0.1.0rc6.zip" -OutFile Ashen-Core-0.1.0rc6.zip
-          Invoke-WebRequest -Uri "https://ashenengine.com/help/ashen-rc6.sha256" -OutFile ashen-rc6.sha256
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1 libegl1 libgl1-mesa-dri mesa-utils unzip
+
+      - name: Download Ashen Core release ZIP
+        run: |
+          curl -fL -o Ashen-Core-0.1.0rc6.zip "https://github.com/nkieswetter/ashen-engine/releases/download/v0.1.0rc6/Ashen-Core-0.1.0rc6.zip"
+          curl -fL -o ashen-rc6.sha256 "https://ashenengine.com/help/ashen-rc6.sha256"
 
       - name: Verify size and SHA-256 before extraction
-        shell: pwsh
         run: |
-          $file = Get-Item Ashen-Core-0.1.0rc6.zip
-          if ($file.Length -ne 2677544) { throw "Size mismatch: $($file.Length)" }
-          $expected = (Select-String -Path ashen-rc6.sha256 -Pattern "Ashen-Core-0.1.0rc6.zip").Line.Split()[0]
-          $actual = (Get-FileHash Ashen-Core-0.1.0rc6.zip -Algorithm SHA256).Hash.ToLower()
-          if ($actual -ne $expected) { throw "SHA-256 mismatch: $actual vs $expected" }
-          Write-Host "Verified $actual"
+          size=$(stat -c%s Ashen-Core-0.1.0rc6.zip)
+          if [ "$size" -ne 2677544 ]; then echo "Size mismatch: $size"; exit 1; fi
+          expected=$(grep "Ashen-Core-0.1.0rc6.zip" ashen-rc6.sha256 | awk '{print $1}')
+          actual=$(sha256sum Ashen-Core-0.1.0rc6.zip | awk '{print $1}')
+          if [ "$actual" != "$expected" ]; then echo "SHA-256 mismatch: $actual vs $expected"; exit 1; fi
+          echo "Verified $actual"
 
       - name: Extract Ashen Core
-        shell: pwsh
-        run: Expand-Archive -Path Ashen-Core-0.1.0rc6.zip -DestinationPath ashen -Force
+        run: unzip -q Ashen-Core-0.1.0rc6.zip -d ashen
 
       - name: Install pinned dependencies
-        shell: pwsh
         run: python -m pip install "numpy==2.5.4" "moderngl==5.13.0" "glcontext==3.1.0" "Pillow==13.0.0"
 
+      - name: Show OpenGL renderer
+        run: xvfb-run -a glxinfo -B || true
+
       - name: Ashen doctor (OpenGL check)
-        shell: pwsh
-        env:
-          PYTHONPATH: ${{ github.workspace }}\ashen\Ashen Core\src
-        run: python -m ashen_core doctor
+        run: xvfb-run -a python -m ashen_core doctor
 
       - name: Render scene
-        shell: pwsh
-        env:
-          PYTHONPATH: ${{ github.workspace }}\ashen\Ashen Core\src
-        run: python -m ashen_core render ${{ inputs.scene }} --width 1280 --height 720 --output ashen-render.png
+        run: xvfb-run -a python -m ashen_core render "${{ inputs.scene }}" --width 1280 --height 720 --output ashen-render.png
 
       - name: Upload render artifact
         uses: actions/upload-artifact@v4
