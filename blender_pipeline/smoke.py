@@ -26,6 +26,6 @@ def aim(o,p): o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to
 bpy.ops.object.camera_add(location=(6,-8,4)); cam=bpy.context.object; aim(cam,(0,0,.6)); bpy.context.scene.camera=cam
 for loc,power,size in [((4,-3,6),1800,5),((-4,2,4),1400,4),((0,5,6),2000,4)]:
  bpy.ops.object.light_add(type='AREA',location=loc); o=bpy.context.object; o.data.energy=power; o.data.shape='DISK'; o.data.size=size; aim(o,(0,0,.5))
-s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=16; s.render.resolution_x=960; s.render.resolution_y=540; s.render.resolution_percentage=100; s.render.filepath='output/preview.png'
+s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=64; s.cycles.use_denoising=False; s.render.resolution_x=960; s.render.resolution_y=540; s.render.resolution_percentage=100; s.render.filepath='output/preview.png'
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('output/test-car.blend'))
 bpy.ops.render.render(write_still=True)
