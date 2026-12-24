@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: blender -b -t 4 --python-exit-code 1 --python blender_pipeline/smoke.py
       - run: test -s output/test-car.glb && test -s output/preview.png && test -s output/test-car.blend
       - uses: actions/upload-artifact@v4
