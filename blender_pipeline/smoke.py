@@ -12,6 +12,7 @@ glass=mat('Dark glass',(.04,.07,.09),.4,.15)
 def box(name,loc,scale,material,bevel=.12):
  bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object; o.name=name; o.dimensions=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); o.data.materials.append(material)
  b=o.modifiers.new('Rounded edges','BEVEL'); b.width=bevel; b.segments=4
+ if hasattr(o.data, 'use_auto_smooth'): o.data.use_auto_smooth=True
  o.modifiers.new('Normals','WEIGHTED_NORMAL'); return o
 box('Body',(0,0,.65),(1.9,4.3,.65),paint,.25)
 box('Cabin',(0,-.2,1.12),(1.45,1.9,.55),glass,.23)
