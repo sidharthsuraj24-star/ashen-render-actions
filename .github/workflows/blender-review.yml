@@ -1,0 +1,23 @@
+name: Blender cockpit review suite
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['blender_pipeline/review.py', '.github/workflows/blender-review.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - run: blender -b -t 4 --python-exit-code 1 --python blender_pipeline/interior.py
+      - run: blender -b -t 4 --python-exit-code 1 --python blender_pipeline/review.py
+      - run: |
+          for name in driver_studio driver_daylight driver_night leather_closeup carbon_closeup glass_closeup; do test -s "output/$name.png" || exit 1; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-cockpit-review
+          path: output/
+          if-no-files-found: error
