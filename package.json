@@ -1,0 +1,3 @@
+{ "name": "ashen-mcp-server", "version": "1.0.0", "private": true, "type": "module",
+  "description": "Remote MCP server (Streamable HTTP) for Ashen Engine renders via GitHub Actions",
+  "engines": { "node": ">=18" } }

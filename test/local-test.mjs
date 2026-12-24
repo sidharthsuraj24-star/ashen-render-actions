@@ -1,0 +1,37 @@
+process.env.MCP_AUTH_TOKEN = 'test-token-1234567890';
+import http from 'node:http'; import crypto from 'node:crypto';
+import mcp from '../api/mcp.js'; import register from '../api/oauth/register.js';
+import authorize from '../api/oauth/authorize.js'; import token from '../api/oauth/token.js'; import metadata from '../api/oauth/metadata.js';
+const routes = { '/mcp': mcp, '/oauth/register': register, '/oauth/authorize': authorize, '/oauth/token': token,
+  '/.well-known/oauth-authorization-server': metadata, '/.well-known/oauth-protected-resource': metadata };
+const server = http.createServer((req, res) => { const p = new URL(req.url, 'http://x').pathname; (routes[p] || ((q,s)=>{s.writeHead(404);s.end();}))(req, res); });
+await new Promise(r => server.listen(0, r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const post = async (path, body, headers={}) => { const r = await fetch(base+path, {method:'POST', headers:{'Content-Type':'application/json',...headers}, body: JSON.stringify(body)}); return {status:r.status, headers:r.headers, body: await r.text()}; };
+let r = await post('/mcp', {jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26'}});
+console.log('no-auth initialize:', r.status, r.headers.get('www-authenticate') ? 'WWW-Authenticate OK' : 'MISSING');
+const auth = { Authorization: 'Bearer test-token-1234567890' };
+r = await post('/mcp', {jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26'}}, auth);
+console.log('bearer initialize:', r.status, r.body.slice(0,160));
+r = await post('/mcp', {jsonrpc:'2.0',id:2,method:'tools/list'}, auth);
+console.log('tools/list:', r.status, [...r.body.matchAll(/"name":"(\w+)"/g)].map(m=>m[1]).join(','));
+r = await post('/mcp', {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'list_scenes',arguments:{}}}, auth);
+console.log('list_scenes:', r.status, r.body.slice(0,200));
+r = await post('/mcp', {jsonrpc:'2.0',id:4,method:'tools/call',params:{name:'render_scene',arguments:{scene:'colonnade'}}}, auth);
+console.log('render_scene (no GH token, expect config error):', r.body.slice(0,260));
+// OAuth DCR + PKCE
+r = await post('/oauth/register', {redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'], client_name:'ChatGPT'});
+const client = JSON.parse(r.body); console.log('DCR:', r.status, client.client_id ? 'client_id issued' : r.body);
+const verifier = crypto.randomBytes(32).toString('base64url');
+const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+const form = new URLSearchParams({client_id:client.client_id, redirect_uri:'https://chatgpt.com/connector_platform_oauth_redirect', state:'xyz', code_challenge:challenge, code_challenge_method:'S256', scope:'ashen:render offline_access', response_type:'code', token:'test-token-1234567890'});
+let rr = await fetch(base+'/oauth/authorize', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:form, redirect:'manual'});
+const loc = rr.headers.get('location'); console.log('authorize:', rr.status, loc ? 'redirect with code' : 'FAIL');
+const code = new URL(loc).searchParams.get('code');
+const tf = new URLSearchParams({grant_type:'authorization_code', code, redirect_uri:'https://chatgpt.com/connector_platform_oauth_redirect', code_verifier:verifier, client_id:client.client_id});
+rr = await fetch(base+'/oauth/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:tf});
+const tok = await rr.json(); console.log('token:', rr.status, tok.access_token ? 'access+refresh issued' : JSON.stringify(tok));
+r = await post('/mcp', {jsonrpc:'2.0',id:5,method:'tools/list'}, {Authorization:`Bearer ${tok.access_token}`});
+console.log('oauth-token tools/list:', r.status);
+rr = await fetch(base+'/.well-known/oauth-authorization-server'); console.log('AS metadata:', rr.status, (await rr.text()).slice(0,200));
+server.close();
