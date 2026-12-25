@@ -1,7 +1,8 @@
-import bpy, os, runpy, pathlib, zipfile
+import bpy, os, runpy, pathlib, zipfile, json
 root=pathlib.Path(__file__).resolve().parent.parent
 os.chdir(root)
-job=root/'blender_pipeline'/'interior.py'
+config=json.loads((root/'blender_pipeline/job.json').read_text())
+job=root/'blender_pipeline'/('import_coupe.py' if config.get('asset')=='generic_coupe' else 'interior.py')
 if not job.is_file(): raise FileNotFoundError(job)
 # Existing script creates the baseline scene and output files.
 os.environ['ASHEN_GPU_ONLY']='1'
@@ -28,4 +29,6 @@ with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
  for name in ('cockpit.glb','gpu_cockpit.png','gpu_cockpit.blend'):
   f=out/name
   z.write(f,f.relative_to(root))
+ if config.get('asset')=='generic_coupe':
+  z.write(root/'imported_coupe'/'license.txt','license.txt')
 print('GPU BRIDGE SUCCESS')
