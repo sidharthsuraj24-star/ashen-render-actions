@@ -110,17 +110,28 @@ jobs:
           transforms=[o.matrix_world.copy() for o in trees]
           from mathutils import Matrix
           for i in range(24):
-              x=random.choice([-1,1])*random.uniform(7,24);y=random.uniform(-3,38)
+              x=random.uniform(-22,22);y=random.uniform(12,38)
               t=Matrix.Translation(Vector((x,y,0)))@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(scale*random.uniform(.75,1.3),4)@Matrix.Translation(-Vector(((low.x+high.x)/2,(low.y+high.y)/2,low.z)))
               for o,m in zip(trees,transforms):
                   clone=o.copy();clone.parent=None;s.collection.objects.link(clone);clone.matrix_world=t@m
           for o in trees: bpy.data.objects.remove(o,do_unlink=True)
+          bpy.context.view_layer.update()
+          bpy.ops.object.light_add(type='SUN',location=(0,-10,12))
+          sun=bpy.context.object;sun.rotation_euler=(math.radians(28),math.radians(-25),math.radians(-30));sun.data.energy=2.5;sun.data.angle=.15
+          s.world.node_tree.nodes.get('Background').inputs['Strength'].default_value=1.2
+          bpy.ops.object.light_add(type='AREA',location=(3,-5,6))
+          fill=bpy.context.object;fill.data.energy=900;fill.data.shape='DISK';fill.data.size=5;fill.rotation_euler=(-fill.location).to_track_quat('-Z','Y').to_euler()
           bpy.ops.object.camera_add(location=(6,-8,2.5))
           cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,.75))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=48;s.camera=cam
           s.render.engine='CYCLES';s.cycles.samples=48;s.cycles.use_denoising=False
           s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100
           s.render.filepath='forest-preview.png'
           bpy.ops.render.render(write_still=True)
+          img=bpy.data.images.load('forest-preview.png',check_existing=False)
+          import numpy as np
+          pixels=np.array(img.pixels[:],dtype=np.float32).reshape(-1,4)
+          mean=float(pixels[:,:3].mean());print('Preview mean RGB',mean)
+          assert mean>.035, 'Render too dark for visual review'
           PY
           blender -b -t 4 --python-exit-code 1 --python forest.py
       - uses: actions/upload-artifact@v4
