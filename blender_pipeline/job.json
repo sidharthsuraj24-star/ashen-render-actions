@@ -1,4 +1,4 @@
 {
-  "id": "bridge-v3-test-001",
+  "id": "bridge-v33-worker-001",
   "script": "blender_pipeline/gpu_bridge.py"
 }
