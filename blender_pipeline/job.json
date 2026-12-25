@@ -1,5 +1,5 @@
 {
-  "id": "coupe-studio-001",
+  "id": "coupe-studio-002",
   "script": "blender_pipeline/gpu_bridge.py",
   "asset": "generic_coupe"
 }
