@@ -1,0 +1,128 @@
+{
+  "mesh_count": 93,
+  "triangles": 113702,
+  "tire_count": 4,
+  "ground_z": -0.0011320968624204397,
+  "glb_bytes": 37673256,
+  "textures": [
+    {
+      "name": "car-body_baseColor.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_metallicRoughness.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_normal.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "front-grille-texture_baseColor.png",
+      "size": [
+        512,
+        256
+      ]
+    },
+    {
+      "name": "interior_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "mechanics_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_metallicRoughness.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_normal.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "media_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "tire-low.001_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ]
+}
