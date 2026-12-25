@@ -14,7 +14,7 @@ job=json.loads((ROOT/'blender_pipeline/job.json').read_text())
 jid=job['id']
 assert re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',jid)
 script=job['script']
-assert script=='blender_pipeline/gpu_bridge.py', 'Unapproved script'
+assert script in ('blender_pipeline/gpu_bridge.py','blender_pipeline/source_preview.py'), 'Unapproved script'
 headers=globals().get('worker_headers')
 if headers is None:
     headers={'Authorization':'Bearer '+userdata.get('GITHUB_TOKEN'),'Accept':'application/vnd.github+json'}
@@ -28,7 +28,15 @@ script_path = (ROOT / script).resolve()
 assert script_path.is_file(), f'Missing script: {script_path}'
 print('Blender script:', script_path, flush=True)
 (ROOT/'gpu-results.zip').unlink(missing_ok=True)
+if script=='blender_pipeline/source_preview.py':
+    import runpy
+    runpy.run_path(str(ROOT/'blender_pipeline/source_asset.py'))['source_asset']()
 run(BLENDER,'-b','--python-exit-code','1','--python',str(script_path))
+if script=='blender_pipeline/source_preview.py':
+    with zipfile.ZipFile(ROOT/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
+        for name in ('sourced.glb','source.json','gpu_cockpit.png'):
+            z.write(ROOT/'output'/name,'output/'+name)
+
 p=ROOT/'gpu-results.zip'
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
@@ -44,6 +52,8 @@ def upload(name,data):
     response.raise_for_status()
 upload(jid+'.png',preview.read_bytes())
 print('PREVIEW UPLOADED',flush=True)
+if script=='blender_pipeline/source_preview.py':
+    upload(jid+'.source.json',(ROOT/'output/source.json').read_bytes())
 if job.get('asset')=='generic_coupe':
     upload(jid+'.driver.png',(ROOT/'output/driver.png').read_bytes())
     upload(jid+'.quality.json',(ROOT/'output/quality.json').read_bytes())
