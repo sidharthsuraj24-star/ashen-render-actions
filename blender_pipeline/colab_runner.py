@@ -59,6 +59,8 @@ if job.get('asset')=='generic_coupe':
     upload(jid+'.quality.json',(ROOT/'output/quality.json').read_bytes())
     if (ROOT/'output/mobile_preview.png').is_file():
         upload(jid+'.mobile.png',(ROOT/'output/mobile_preview.png').read_bytes())
+    if (ROOT/'output/mobile_driver.png').is_file():
+        upload(jid+'.mobile-driver.png',(ROOT/'output/mobile_driver.png').read_bytes())
 if p.stat().st_size<=8*1024*1024:
     upload(jid+'.zip',p.read_bytes())
 else:
