@@ -220,7 +220,12 @@ jobs:
           hit,loc,normal,index,obj,matrix=s.ray_cast(bpy.context.evaluated_depsgraph_get(),cam.location,(Vector((0,0,.75))-cam.location).normalized())
           print('Camera center ray:',hit,obj.name if obj else None,tuple(loc))
           print('Car bounds:',tuple(lo),tuple(hi))
-          bpy.ops.export_scene.gltf(filepath='environment.glb',export_format='GLB',export_apply=True,export_cameras=False,export_lights=False)
+          bpy.ops.object.select_all(action='DESELECT')
+          for o in s.objects:
+              if o.type=='MESH' and o not in meshes: o.select_set(True)
+          bpy.ops.export_scene.gltf(filepath='environment.glb',export_format='GLB',use_selection=True,export_apply=True,export_cameras=False,export_lights=False)
+          import shutil
+          shutil.copy('playable-lab/index.html','index.html')
           import os
           print('Scene export bytes',os.path.getsize('environment.glb'))
           assert os.path.getsize('environment.glb')>100000
@@ -237,6 +242,7 @@ jobs:
         with:
           name: t08-playable-assets
           path: |
+            index.html
             environment.glb
             car.glb
             forest-preview.png
