@@ -66,6 +66,24 @@ jobs:
             except Exception as e: print(key,e)
           else: raise RuntimeError('No usable tree asset')
           PY
+      - name: Download forest floor PBR textures
+        run: |
+          python3 - <<'PY'
+          import json,urllib.request,pathlib
+          def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'AstraGraphicsLab/1.0'}),timeout=90).read()
+          assets=json.loads(get('https://api.polyhaven.com/assets?t=textures'))
+          for key in sorted(assets,key=lambda k:(not ('forest' in k),k)):
+            if not any(w in key for w in ('forest_floor','forest_ground','grass','forest_path')): continue
+            try:
+              f=json.loads(get('https://api.polyhaven.com/files/'+key))
+              for channel in ('diff','nor_gl','rough'):
+                item=f[channel]['2k']; fmt=next(k for k in ('jpg','png','exr') if k in item)
+                pathlib.Path('ground_'+channel+'.'+fmt).write_bytes(get(item[fmt]['url']))
+              pathlib.Path('ground-source.txt').write_text('Poly Haven CC0: '+key)
+              break
+            except Exception as e: print(key,e)
+          else: raise RuntimeError('No usable ground PBR set')
+          PY
       - name: Render outdoor vehicle benchmark
         run: |
           cat > forest.py <<'PY'
@@ -89,7 +107,9 @@ jobs:
           n=s.world.node_tree.nodes
           e=n.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load('forest.hdr')
           s.world.node_tree.links.new(e.outputs['Color'],n.get('Background').inputs['Color'])
-          bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-0.015))
+          bpy.ops.mesh.primitive_plane_add(size=2,location=(0,0,-0.015))
+          bpy.context.object.scale=(5,100,1)
+          bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
           mat=bpy.data.materials.new('Asphalt');mat.use_nodes=True
           n=mat.node_tree.nodes;l=mat.node_tree.links
           noise=n.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=180
@@ -98,6 +118,24 @@ jobs:
           l.new(noise.outputs['Fac'],ramp.inputs[0]);p=n.get('Principled BSDF');l.new(ramp.outputs[0],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.88
           bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.35;bump.inputs['Distance'].default_value=.015;l.new(noise.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
           bpy.context.object.data.materials.append(mat)
+          import glob
+          bpy.ops.mesh.primitive_grid_add(x_subdivisions=100,y_subdivisions=100,size=100,location=(0,0,-.12))
+          ground=bpy.context.object
+          from mathutils.noise import noise as terrain_noise
+          for v in ground.data.vertices:
+              edge=max(0,min(1,(abs(v.co.x)-5)/4))
+              v.co.z=edge*(.35*terrain_noise(v.co*.25)+.16)
+          gm=bpy.data.materials.new('Forest floor PBR');gm.use_nodes=True
+          gn=gm.node_tree.nodes;gl=gm.node_tree.links;gp=gn.get('Principled BSDF')
+          tc=gn.new('ShaderNodeTexCoord');mapping=gn.new('ShaderNodeVectorMath');mapping.operation='SCALE';mapping.inputs[3].default_value=.5;gl.new(tc.outputs['Object'],mapping.inputs[0])
+          for channel in ('diff','nor_gl','rough'):
+              tex=gn.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(glob.glob('ground_'+channel+'.*')[0]);gl.new(mapping.outputs[0],tex.inputs['Vector'])
+              if channel!='diff': tex.image.colorspace_settings.name='Non-Color'
+              if channel=='diff': gl.new(tex.outputs['Color'],gp.inputs['Base Color'])
+              elif channel=='rough': gl.new(tex.outputs['Color'],gp.inputs['Roughness'])
+              else:
+                  normal=gn.new('ShaderNodeNormalMap');gl.new(tex.outputs['Color'],normal.inputs['Color']);gl.new(normal.outputs[0],gp.inputs['Normal'])
+          ground.data.materials.append(gm)
           import random
           random.seed(42)
           with bpy.data.libraries.load('vegetation/tree.blend',link=False) as (src,dst):
@@ -112,8 +150,8 @@ jobs:
           scale=7/max(high.z-low.z,.01)
           transforms=[o.matrix_world.copy() for o in trees]
           from mathutils import Matrix
-          for i in range(24):
-              x=random.uniform(-22,22);y=random.uniform(12,38)
+          for i in range(56):
+              x=random.choice([-1,1])*random.uniform(7,30);y=random.uniform(8,48)
               t=Matrix.Translation(Vector((x,y,0)))@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(scale*random.uniform(.75,1.3),4)@Matrix.Translation(-Vector(((low.x+high.x)/2,(low.y+high.y)/2,low.z)))
               for o,m in zip(trees,transforms):
                   clone=o.copy();clone.parent=None;s.collection.objects.link(clone);clone.matrix_world=t@m
@@ -129,7 +167,7 @@ jobs:
           fill=bpy.context.object;fill.data.energy=900;fill.data.shape='DISK';fill.data.size=5;fill.rotation_euler=(-fill.location).to_track_quat('-Z','Y').to_euler()
           bpy.ops.object.camera_add(location=(6,-8,2.5))
           cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,.75))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=48;s.camera=cam
-          s.render.engine='CYCLES';s.cycles.samples=48;s.cycles.use_denoising=False
+          s.render.engine='CYCLES';s.cycles.samples=96;s.cycles.use_denoising=False
           s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100
           s.render.filepath='forest-preview.png'
           bpy.context.view_layer.update()
@@ -152,3 +190,4 @@ jobs:
             forest-preview.png
             environment-source.txt
             vegetation-source.txt
+            ground-source.txt
