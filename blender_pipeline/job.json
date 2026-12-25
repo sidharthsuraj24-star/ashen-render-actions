@@ -1,5 +1,5 @@
 {
-  "id": "source-test-001",
-  "script": "blender_pipeline/source_preview.py",
-  "asset": "khronos_toycar"
+  "id": "astra-vehicle-001",
+  "script": "blender_pipeline/gpu_bridge.py",
+  "asset": "generic_coupe"
 }
