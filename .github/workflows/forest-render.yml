@@ -26,7 +26,7 @@ jobs:
           with zipfile.ZipFile('vehicle.zip') as z:
             names=[n for n in z.namelist() if n.lower().endswith('.glb')]
             print(names)
-            n=min(names,key=lambda n:z.getinfo(n).file_size)
+            n=next(n for n in names if n.endswith('/mobile.glb'))
             pathlib.Path('car.glb').write_bytes(z.read(n))
           def get(url):
             return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'AstraGraphicsLab/1.0'}),timeout=60).read()
@@ -77,7 +77,11 @@ jobs:
             try:
               f=json.loads(get('https://api.polyhaven.com/files/'+key))
               for channel in ('diff','nor_gl','rough'):
-                item=f[channel]['2k']; fmt=next(k for k in ('jpg','png','exr') if k in item)
+                aliases={'diff':('diff','Diffuse','diffuse','albedo','BaseColor'),'nor_gl':('nor_gl','Normal','normal','NormalGL'),'rough':('rough','Rough','Roughness','roughness')}
+                keymap={k.lower():k for k in f}
+                print('Available channels',list(f))
+                actual=next(keymap[a.lower()] for a in aliases[channel] if a.lower() in keymap)
+                item=f[actual]['2k']; fmt=next(k for k in ('jpg','png','exr') if k in item)
                 pathlib.Path('ground_'+channel+'.'+fmt).write_bytes(get(item[fmt]['url']))
               pathlib.Path('ground-source.txt').write_text('Poly Haven CC0: '+key)
               break
@@ -127,7 +131,7 @@ jobs:
               v.co.z=edge*(.35*terrain_noise(v.co*.25)+.16)
           gm=bpy.data.materials.new('Forest floor PBR');gm.use_nodes=True
           gn=gm.node_tree.nodes;gl=gm.node_tree.links;gp=gn.get('Principled BSDF')
-          tc=gn.new('ShaderNodeTexCoord');mapping=gn.new('ShaderNodeVectorMath');mapping.operation='SCALE';mapping.inputs[3].default_value=.5;gl.new(tc.outputs['Object'],mapping.inputs[0])
+          tc=gn.new('ShaderNodeTexCoord');mapping=gn.new('ShaderNodeVectorMath');mapping.operation='SCALE';mapping.inputs['Scale'].default_value=.5;gl.new(tc.outputs['Object'],mapping.inputs[0])
           for channel in ('diff','nor_gl','rough'):
               tex=gn.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(glob.glob('ground_'+channel+'.*')[0]);gl.new(mapping.outputs[0],tex.inputs['Vector'])
               if channel!='diff': tex.image.colorspace_settings.name='Non-Color'
