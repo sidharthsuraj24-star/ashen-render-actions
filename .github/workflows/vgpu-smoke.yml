@@ -39,7 +39,27 @@ jobs:
             const rgb=Buffer.alloc(160*90*3);
             for(let i=0,j=0;i<pixels.length;i+=4,j+=3){rgb[j]=pixels[i];rgb[j+1]=pixels[i+1];rgb[j+2]=pixels[i+2];}
             writeFileSync('gradient.ppm',Buffer.concat([Buffer.from('P6\n160 90\n255\n'),rgb]));
-            writeFileSync('report.json',JSON.stringify({passed:true,width:160,height:90,pixelsChecked:14400},null,2));
+            const cases=[
+              {name:'fog',body:'let t=clamp(uv.x,0.0,1.0); return vec4f(mix(vec3f(0.08,0.12,0.09),vec3f(0.65,0.75,0.8),t),1.0);',check:(p)=>p[0]<p[159*4]},
+              {name:'fresnel',body:'let f=0.04+0.96*pow(1.0-clamp(uv.x,0.0,1.0),5.0); return vec4f(vec3f(f),1.0);',check:(p)=>p[0]>240&&p[159*4]<15},
+              {name:'tone-map',body:'let x=uv.x*8.0; let y=x/(1.0+x); return vec4f(vec3f(y),1.0);',check:(p)=>p[0]<10&&p[159*4]>210&&p[159*4]<240},
+              {name:'road-detail',body:'let n=fract(sin(dot(floor(uv*vec2f(160.0,90.0)),vec2f(12.9898,78.233)))*43758.5453); let v=0.08+0.12*n; return vec4f(v,v,v,1.0);',check:(p)=>{const red=Array.from(p).filter((_,i)=>i%4===0);return Math.min(...red)>=19&&Math.max(...red)<=52&&new Set(red).size>10;}}
+            ];
+            const results=[];
+            for(const c of cases){
+              const src='@fragment fn main(@location(0) uv: vec2f) -> @location(0) vec4f { '+c.body+' }';
+              writeFileSync(c.name+'.wgsl',src);
+              const t=target(gpu,{size:[160,90],format:'rgba8unorm'});
+              effect(gpu,prepareShader(src)).draw(t);
+              const p=await t.color.read({mipLevel:0,region:'all'});
+              assert.equal(p.length,160*90*4);
+              assert.ok(c.check(p),c.name+' pixel validation');
+              const b=Buffer.alloc(160*90*3);
+              for(let i=0,j=0;i<p.length;i+=4,j+=3){assert.equal(p[i+3],255);b[j]=p[i];b[j+1]=p[i+1];b[j+2]=p[i+2];}
+              writeFileSync(c.name+'.ppm',Buffer.concat([Buffer.from('P6\\n160 90\\n255\\n'),b]));
+              results.push({name:c.name,passed:true,pixelsChecked:14400});
+            }
+            writeFileSync('report.json',JSON.stringify({passed:true,width:160,height:90,results},null,2));
           } finally {gpu.dispose();}
           EOF
           node smoke.mjs
@@ -47,5 +67,6 @@ jobs:
         with:
           name: vgpu-smoke
           path: |
-            gradient.ppm
+            *.ppm
+            *.wgsl
             report.json
