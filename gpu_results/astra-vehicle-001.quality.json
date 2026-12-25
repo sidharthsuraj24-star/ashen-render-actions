@@ -1,0 +1,283 @@
+{
+  "mesh_count": 93,
+  "triangles": 113702,
+  "tire_count": 4,
+  "ground_z": -0.0011320968624204397,
+  "glb_bytes": 37673256,
+  "textures": [
+    {
+      "name": "car-body_baseColor.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_metallicRoughness.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_normal.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "front-grille-texture_baseColor.png",
+      "size": [
+        512,
+        256
+      ]
+    },
+    {
+      "name": "interior_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "mechanics_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_metallicRoughness.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_normal.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "media_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "tire-low.001_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "camera_attempts": [
+    {
+      "eye": [
+        0.4460996985435486,
+        0.6760591268539429,
+        0.9569339752197266
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5714285714285714,
+        "dashboard-base_interior_0": 0.4634146341463415,
+        "glass-windshield_Glass ext_0": 0.3617021276595745
+      },
+      "mean": 0.2959280028232267,
+      "visible_fraction": 0.9188006365740741,
+      "score": 5.06250863345431
+    },
+    {
+      "eye": [
+        0.4460996985435486,
+        0.6760591268539429,
+        0.8569340109825134
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5476190476190477,
+        "dashboard-base_interior_0": 0.36585365853658536,
+        "glass-windshield_Glass ext_0": 0.44680851063829785
+      },
+      "mean": 0.2868987585806909,
+      "visible_fraction": 0.9462890625,
+      "score": 4.990233954301102
+    },
+    {
+      "eye": [
+        0.5201072692871094,
+        0.6088067889213562,
+        0.8569340109825134
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.47619047619047616,
+        "dashboard-base_interior_0": 0.4634146341463415,
+        "glass-windshield_Glass ext_0": 0.3829787234042553
+      },
+      "mean": 0.2951033496147874,
+      "visible_fraction": 0.9474585262345679,
+      "score": 4.870106677842999
+    },
+    {
+      "eye": [
+        0.4460996985435486,
+        0.6760591268539429,
+        0.7569340467453003
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5952380952380952,
+        "dashboard-base_interior_0": 0.34146341463414637,
+        "glass-windshield_Glass ext_0": 0.3829787234042553
+      },
+      "mean": 0.2656282750477815,
+      "visible_fraction": 0.9695457175925926,
+      "score": 4.912958142374301
+    },
+    {
+      "eye": [
+        0.5201072692871094,
+        0.6088067889213562,
+        0.9569339752197266
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.42857142857142855,
+        "dashboard-base_interior_0": 0.4634146341463415,
+        "glass-windshield_Glass ext_0": 0.3829787234042553
+      },
+      "mean": 0.298945725541132,
+      "visible_fraction": 0.9324122299382716,
+      "score": 4.708360862763216
+    },
+    {
+      "eye": [
+        0.5201072692871094,
+        0.6088067889213562,
+        0.7569340467453003
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5,
+        "dashboard-base_interior_0": 0.4146341463414634,
+        "glass-windshield_Glass ext_0": 0.3191489361702128
+      },
+      "mean": 0.28603604494670143,
+      "visible_fraction": 0.9638792438271605,
+      "score": 4.6291924464154866
+    }
+  ],
+  "geometry_candidates": 27,
+  "interior_semantic_gate": true,
+  "interior_brightness_gate": true,
+  "visual_review_required": true,
+  "mobile_triangles": 57161,
+  "mobile_glb_bytes": 10852736,
+  "mobile_size_gate": true,
+  "mobile_triangle_gate": true,
+  "driver_camera": {
+    "position": [
+      0.4460996985435486,
+      0.6760591268539429,
+      0.9569339752197266
+    ],
+    "rotation_euler": [
+      1.5080642700195312,
+      9.671683187661984e-08,
+      2.8192760944366455
+    ],
+    "lens_mm": 19.0
+  },
+  "wheel_anchors": [
+    {
+      "name": "tire-low_tire-low.001_0",
+      "center": [
+        0.8382173776626587,
+        -1.1567261219024658,
+        0.3831707239151001
+      ]
+    },
+    {
+      "name": "tire-low.002_tire-low.001_0",
+      "center": [
+        -0.8329314589500427,
+        -1.1543519496917725,
+        0.3773011863231659
+      ]
+    },
+    {
+      "name": "tire-low.001_tire-low.001_0",
+      "center": [
+        0.8355377912521362,
+        1.7849771976470947,
+        0.3844238817691803
+      ]
+    },
+    {
+      "name": "tire-low.003_tire-low.001_0",
+      "center": [
+        -0.8403435349464417,
+        1.7861486673355103,
+        0.3743865191936493
+      ]
+    }
+  ],
+  "forward_vector": [
+    -0.6725234985351562,
+    -0.7400757670402527,
+    0.0
+  ],
+  "wheel_anchor_gate": true,
+  "gameplay_verified": false,
+  "mobile_reimport_meshes": 92
+}
