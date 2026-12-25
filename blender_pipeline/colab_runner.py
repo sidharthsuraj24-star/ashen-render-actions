@@ -44,6 +44,9 @@ def upload(name,data):
     response.raise_for_status()
 upload(jid+'.png',preview.read_bytes())
 print('PREVIEW UPLOADED',flush=True)
+if job.get('asset')=='generic_coupe':
+    upload(jid+'.driver.png',(ROOT/'output/driver.png').read_bytes())
+    upload(jid+'.quality.json',(ROOT/'output/quality.json').read_bytes())
 if p.stat().st_size<=8*1024*1024:
     upload(jid+'.zip',p.read_bytes())
 else:
