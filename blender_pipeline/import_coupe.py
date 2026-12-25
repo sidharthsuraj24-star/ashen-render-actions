@@ -23,15 +23,31 @@ scale=max(hi-lo)
 out=root/'output';out.mkdir(exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(out/'cockpit.glb'),export_format='GLB')
 def aim(o,p):o.rotation_euler=(p-o.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.mesh.primitive_plane_add(size=scale*200,location=(center.x,center.y,lo.z-scale*.005))
+bpy.ops.mesh.primitive_plane_add(size=scale*200,location=(center.x,center.y,lo.z-scale*.0002))
 floor=bpy.context.object
-m=bpy.data.materials.new('Studio floor');m.diffuse_color=(.12,.12,.12,1);floor.data.materials.append(m)
+m=bpy.data.materials.new('Studio floor');m.use_nodes=True; bs=m.node_tree.nodes.get('Principled BSDF'); bs.inputs['Base Color'].default_value=(.055,.055,.055,1); bs.inputs['Roughness'].default_value=.55; floor.data.materials.append(m)
 bpy.ops.object.camera_add(location=center+Vector((1.25,-1.55,.85))*scale)
 cam=bpy.context.object;aim(cam,center);cam.data.lens=48; bpy.context.scene.camera=cam
-for offset,power,size in [((-.6,-.6,1.2),900,1.0),((.8,.2,.9),650,.8),((0,1.1,.8),1100,.7)]:
+for offset,power,size in [((-.6,-.6,1.2),110,1.0),((.8,.2,.9),65,.8),((0,1.1,.8),150,.7)]:
  bpy.ops.object.light_add(type='AREA',location=center+Vector(offset)*scale)
  o=bpy.context.object;o.data.energy=power*scale**2;o.data.size=size*scale;aim(o,center)
-s=bpy.context.scene;s.world.color=(.18,.18,.18)
+s=bpy.context.scene;s.world.use_nodes=True
+s.world.node_tree.nodes.get('Background').inputs['Color'].default_value=(.18,.18,.18,1)
+s.world.node_tree.nodes.get('Background').inputs['Strength'].default_value=.25
+s.view_settings.view_transform='AgX'
+for mat in bpy.data.materials:
+ if not mat.use_nodes: continue
+ for bs in mat.node_tree.nodes:
+  if bs.type!='BSDF_PRINCIPLED': continue
+  if mat.name.startswith('Glass ext'):
+   for key,val in [('Base Color',(.85,.91,.96,1)),('Roughness',.035),('Metallic',0),('Transmission Weight',1),('Alpha',1)]:
+    socket=bs.inputs[key]
+    for link in list(socket.links): mat.node_tree.links.remove(link)
+    socket.default_value=val
+  elif mat.name=='car-body':
+   bs.inputs['Coat Weight'].default_value=.35
+   bs.inputs['Coat Roughness'].default_value=.12
+
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'cockpit.blend'))
 print('IMPORTED MESHES:',len(meshes),'BOUNDS:',lo,hi)
