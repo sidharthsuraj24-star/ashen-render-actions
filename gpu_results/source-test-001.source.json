@@ -1,0 +1,14 @@
+{
+  "source": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "authors": [
+    "Guido Odendahl",
+    "Eric Chadwick"
+  ],
+  "bytes": 5422412,
+  "sha256": "01a60862de55cd4b9f3acfab0b0def86451800f9c42467fcd61052c16cb9838c",
+  "meshes": 3,
+  "blender_meshes": 3,
+  "triangles": 108936
+}
