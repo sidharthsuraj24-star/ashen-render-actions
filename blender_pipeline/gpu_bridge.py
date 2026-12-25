@@ -10,15 +10,23 @@ runpy.run_path(str(job),run_name='__main__')
 s=bpy.context.scene
 s.render.engine='CYCLES'
 p=bpy.context.preferences.addons['cycles'].preferences
-p.compute_device_type='OPTIX'
-p.get_devices()
-for d in p.devices: d.use=d.type=='OPTIX'
-if not any(d.use for d in p.devices): raise RuntimeError('OptiX GPU unavailable')
-s.cycles.device='GPU'
+gpu=False
+for backend in ('OPTIX','CUDA'):
+ try:
+  p.compute_device_type=backend
+  p.get_devices()
+  for d in p.devices: d.use=d.type==backend
+  if any(d.use for d in p.devices):
+   gpu=True
+   break
+ except Exception as exc:
+  print('GPU backend unavailable:',backend,type(exc).__name__)
+s.cycles.device='GPU' if gpu else 'CPU'
 s.cycles.use_denoising=True
-s.cycles.samples=128
-s.render.resolution_x=1920
-s.render.resolution_y=1080
+s.cycles.samples=128 if gpu else 32
+s.render.resolution_x=1920 if gpu else 960
+s.render.resolution_y=1080 if gpu else 540
+print('RENDER DEVICE:',s.cycles.device,flush=True)
 s.render.resolution_percentage=100
 out=root/'output'
 out.mkdir(exist_ok=True)
