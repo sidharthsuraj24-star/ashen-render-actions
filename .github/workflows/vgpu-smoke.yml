@@ -1,0 +1,51 @@
+name: vgpu cloud smoke
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/vgpu-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install renderer
+        run: |
+          npm init -y
+          npm install vgpu @vgpu/wgsl
+          npx vgpu install-software-renderer
+          npx vgpu doctor
+      - name: Render and verify pixels
+        run: |
+          cat > smoke.mjs <<'EOF'
+          import { init, effect, target } from 'vgpu/node';
+          import { prepareShader } from '@vgpu/wgsl/prepare';
+          import assert from 'node:assert/strict';
+          import { writeFileSync } from 'node:fs';
+          const gpu = await init();
+          try {
+            const shader = prepareShader('@fragment fn main(@location(0) uv: vec2f) -> @location(0) vec4f { return vec4f(uv.x, uv.y, 0.5, 1.0); }');
+            const output = target(gpu,{size:[160,90],format:'rgba8unorm'});
+            effect(gpu,shader).draw(output);
+            const pixels = await output.color.read({mipLevel:0,region:'all'});
+            assert.equal(pixels.length,160*90*4);
+            for(let i=0;i<pixels.length;i+=4){assert.ok(Math.abs(pixels[i+2]-128)<=1);assert.equal(pixels[i+3],255);}
+            assert.ok(pixels[0]<pixels[159*4]);
+            const rgb=Buffer.alloc(160*90*3);
+            for(let i=0,j=0;i<pixels.length;i+=4,j+=3){rgb[j]=pixels[i];rgb[j+1]=pixels[i+1];rgb[j+2]=pixels[i+2];}
+            writeFileSync('gradient.ppm',Buffer.concat([Buffer.from('P6\n160 90\n255\n'),rgb]));
+            writeFileSync('report.json',JSON.stringify({passed:true,width:160,height:90,pixelsChecked:14400},null,2));
+          } finally {gpu.dispose();}
+          EOF
+          node smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vgpu-smoke
+          path: |
+            gradient.ppm
+            report.json
