@@ -237,14 +237,44 @@ jobs:
           assert mean>.035, 'Render too dark for visual review'
           PY
           ./blender-4.5.0-linux-x64/blender -b -t 4 --python-exit-code 1 --python forest.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Optimize and measure real-time assets
+        run: |
+          npm install --no-save @gltf-transform/cli
+          mkdir -p optimized
+          cp index.html optimized/
+          for asset in environment car; do
+            npx gltf-transform optimize "$asset.glb" "optimized/$asset.glb" --compress meshopt --texture-compress webp --texture-size 1024
+          done
+          python3 - <<'PY'
+          import pathlib,json,struct
+          report={}
+          for name in ('environment','car'):
+              a=pathlib.Path(name+'.glb'); b=pathlib.Path('optimized')/a.name
+              with b.open('rb') as f:
+                  magic,version,total=struct.unpack('<4sII',f.read(12))
+                  assert magic==b'glTF' and version==2 and total==b.stat().st_size
+                  n,kind=struct.unpack('<I4s',f.read(8)); assert kind==b'JSON'
+                  doc=json.loads(f.read(n))
+              report[name]={'original_bytes':a.stat().st_size,'optimized_bytes':b.stat().st_size,'meshes':len(doc.get('meshes',[])),'extensions':doc.get('extensionsUsed',[])}
+          report['total_optimized_bytes']=sum(report[k]['optimized_bytes'] for k in ('environment','car'))
+          pathlib.Path('optimized/optimization-report.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('optimized/index.html')
+          s=p.read_text().replace("const loader=new GLTFLoader();","const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);").replace("import {GLTFLoader}","import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {GLTFLoader}")
+          p.write_text(s)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: t08-playable-assets
           path: |
-            index.html
-            environment.glb
-            car.glb
+            optimized/
             forest-preview.png
             environment-source.txt
             vegetation-source.txt
