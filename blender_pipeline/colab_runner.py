@@ -5,7 +5,9 @@ REPO='sidharthsuraj24-star/ashen-render-actions'
 BRANCH='chatgpt-blender-connection-test'
 BLENDER='/content/blender-4.5.0-linux-x64/blender'
 def run(*args):
-    subprocess.run(args,cwd=ROOT,check=True)
+    result = subprocess.run(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(result.stdout, flush=True)
+    result.check_returncode()
 run('git','pull','--ff-only','origin',BRANCH)
 job=json.loads((ROOT/'blender_pipeline/job.json').read_text())
 jid=job['id']
