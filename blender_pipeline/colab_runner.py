@@ -1,0 +1,30 @@
+import json, pathlib, subprocess, requests, base64, zipfile, re, sys
+from google.colab import userdata
+ROOT=pathlib.Path('/content/ashen-bridge')
+REPO='sidharthsuraj24-star/ashen-render-actions'
+BRANCH='chatgpt-blender-connection-test'
+BLENDER='/content/blender-4.5.0-linux-x64/blender'
+def run(*args):
+    subprocess.run(args,cwd=ROOT,check=True)
+run('git','pull','--ff-only','origin',BRANCH)
+job=json.loads((ROOT/'blender_pipeline/job.json').read_text())
+jid=job['id']
+assert re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',jid)
+script=job['script']
+assert script=='blender_pipeline/gpu_bridge.py', 'Unapproved script'
+headers={'Authorization':'Bearer '+userdata.get('GITHUB_TOKEN'),'Accept':'application/vnd.github+json'}
+url=f'https://api.github.com/repos/{REPO}/contents/gpu_results/{jid}.zip'
+r=requests.get(url,headers=headers,params={'ref':BRANCH},timeout=30)
+if r.status_code==200:
+    print('JOB ALREADY COMPLETED:',jid)
+    sys.exit(0)
+if r.status_code!=404: r.raise_for_status()
+run(BLENDER,'-b','--python-exit-code','1','--python',script)
+p=ROOT/'gpu-results.zip'
+with zipfile.ZipFile(p) as z:
+    assert z.testzip() is None
+    assert 'output/gpu_cockpit.png' in z.namelist()
+r=requests.put(url,headers=headers,json={'message':'GPU result '+jid,'branch':BRANCH,'content':base64.b64encode(p.read_bytes()).decode()},timeout=120)
+r.raise_for_status()
+print('JOB COMPLETE:',jid)
+print('Commit:',r.json()['commit']['sha'])
