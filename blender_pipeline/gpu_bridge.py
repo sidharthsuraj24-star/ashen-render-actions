@@ -35,13 +35,13 @@ bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
 if config.get('asset')=='generic_coupe':
  from mathutils import Vector
- wheel=next(o for o in s.objects if o.name.startswith('steering-wheel-rim'))
+ wheel=next(o for o in s.objects if o.type=='MESH' and o.data is not None and o.name.startswith('steering-wheel-rim'))
  def midpoint(o): return sum((o.matrix_world@Vector(c) for c in o.bound_box),Vector())/8
  w=midpoint(wheel)
  from bpy_extras.object_utils import world_to_camera_view
- dashboard=next(o for o in s.objects if o.name.startswith('dashboard-base_interior'))
- windshield=next(o for o in s.objects if o.name.startswith('glass-windshield'))
- seat=min((o for o in s.objects if o.name.startswith('seat-bottom')),key=lambda o:abs(midpoint(o).x-w.x))
+ dashboard=next(o for o in s.objects if o.type=='MESH' and o.data is not None and o.name.startswith('dashboard-base_interior'))
+ windshield=next(o for o in s.objects if o.type=='MESH' and o.data is not None and o.name.startswith('glass-windshield'))
+ seat=min((o for o in s.objects if o.type=='MESH' and o.data is not None and o.name.startswith('seat-bottom')),key=lambda o:abs(midpoint(o).x-w.x))
  base=midpoint(seat)
  direction=midpoint(windshield)-base
  direction.z=0
@@ -75,7 +75,7 @@ if config.get('asset')=='generic_coupe':
     deps=bpy.context.evaluated_depsgraph_get()
     hits={}
     for target in targets:
-     pts=[target.matrix_world@v.co for v in target.data.vertices[::max(1,len(target.data.vertices)//40)]]
+     pts=[target.matrix_world@v.co for v in list(target.data.vertices)[::max(1,len(target.data.vertices)//40)]]
      visible=0
      for pt in pts:
       uv=world_to_camera_view(s,cam,pt)
