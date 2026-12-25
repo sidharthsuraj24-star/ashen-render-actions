@@ -74,7 +74,7 @@ jobs:
           bpy.context.object.data.materials.append(mat)
           bpy.ops.object.camera_add(location=(6,-8,2.5))
           cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,.75))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=48;s.camera=cam
-          s.render.engine='CYCLES';s.cycles.samples=24
+          s.render.engine='CYCLES';s.cycles.samples=48;s.cycles.use_denoising=False
           s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100
           s.render.filepath='forest-preview.png'
           bpy.ops.render.render(write_still=True)
