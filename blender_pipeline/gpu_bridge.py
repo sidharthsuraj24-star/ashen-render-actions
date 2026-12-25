@@ -36,17 +36,60 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
 if config.get('asset')=='generic_coupe':
  from mathutils import Vector
  wheel=next(o for o in s.objects if o.name.startswith('steering-wheel-rim'))
- seat=min((o for o in s.objects if o.name.startswith('seat-back')),key=lambda o:abs(o.matrix_world.translation.x-wheel.matrix_world.translation.x))
  def midpoint(o): return sum((o.matrix_world@Vector(c) for c in o.bound_box),Vector())/8
- w=midpoint(wheel); b=midpoint(seat)
- direction=w-b; direction.z=0; direction.normalize()
+ w=midpoint(wheel)
+ seat=min((o for o in s.objects if o.name.startswith('seat-back')),key=lambda o:abs(midpoint(o).x-w.x))
+ b=midpoint(seat)
+ direction=w-b; direction.z=0
+ if direction.length<.01: direction=Vector((0,-1,0))
+ direction.normalize()
  cam=s.camera
- cam.location=b+direction*.18+Vector((0,0,.22))
- cam.rotation_euler=(direction+Vector((0,0,-.10))).to_track_quat('-Z','Y').to_euler()
  cam.data.lens=22
- cam.data.clip_start=.025
+ cam.data.clip_start=.015
+ # Test several eye positions, with a soft cabin fill.
+ bpy.ops.object.light_add(type='POINT',location=w-direction*.25+Vector((0,0,.35)))
+ fill=bpy.context.object; fill.data.energy=12; fill.data.shadow_soft_size=.15
+ report=json.loads((out/'quality.json').read_text())
+ attempts=[]
+ best=-1
+ best_pose=None
+ s.render.resolution_percentage=50
+ old_samples=s.cycles.samples
+ s.cycles.samples=12
+ for back,height in [(.35,.30),(.50,.38),(.22,.25)]:
+  cam.location=w-direction*back+Vector((0,0,height))
+  cam.rotation_euler=(direction+Vector((0,0,-.18))).to_track_quat('-Z','Y').to_euler()
+  tmp=out/'driver_candidate.png'
+  s.render.filepath=str(tmp)
+  bpy.ops.render.render(write_still=True)
+  im=bpy.data.images.load(str(tmp),check_existing=False)
+  pixels=im.pixels[:]
+  values=[max(pixels[i:i+3]) for i in range(0,len(pixels),4)]
+  visible=sum(v>.035 for v in values)/len(values)
+  mean=sum(values)/len(values)
+  score=visible-abs(mean-.22)*.5
+  attempts.append({'back':back,'height':height,'visible_fraction':visible,'mean':mean,'score':score})
+  bpy.data.images.remove(im)
+  if score>best:
+   best=score;best_pose=(cam.location.copy(),cam.rotation_euler.copy())
+ cam.location,cam.rotation_euler=best_pose
+ s.render.resolution_percentage=100
+ s.cycles.samples=old_samples
  s.render.filepath=str(out/'driver.png')
  bpy.ops.render.render(write_still=True)
+ report['camera_attempts']=attempts
+ report['interior_brightness_gate']=max(a['visible_fraction'] for a in attempts)>.25
+ # Preserve master asset; create a separate texture-reduced mobile candidate.
+ bpy.ops.object.select_all(action='DESELECT')
+ meshes=[o for o in s.objects if o.type=='MESH' and o.name!='Plane.001']
+ for o in meshes: o.select_set(True)
+ for im in bpy.data.images:
+  if im.source=='FILE' and max(im.size)>2048:
+   ratio=2048/max(im.size)
+   im.scale(max(1,round(im.size[0]*ratio)),max(1,round(im.size[1]*ratio)))
+ bpy.ops.export_scene.gltf(filepath=str(out/'mobile.glb'),export_format='GLB',use_selection=True,export_draco_mesh_compression_enable=True)
+ report['mobile_glb_bytes']=(out/'mobile.glb').stat().st_size
+ (out/'quality.json').write_text(json.dumps(report,indent=2))
 
 with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
  for name in ('cockpit.glb','gpu_cockpit.png','gpu_cockpit.blend'):
@@ -54,5 +97,5 @@ with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
   z.write(f,f.relative_to(root))
  if config.get('asset')=='generic_coupe':
   z.write(root/'imported_coupe'/'license.txt','license.txt')
-  for name in ('driver.png','quality.json'): z.write(out/name,'output/'+name)
+  for name in ('driver.png','quality.json','mobile.glb'): z.write(out/name,'output/'+name)
 print('GPU BRIDGE SUCCESS')
