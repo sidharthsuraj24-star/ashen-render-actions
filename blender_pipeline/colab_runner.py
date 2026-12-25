@@ -21,7 +21,11 @@ if r.status_code==200:
     print('JOB ALREADY COMPLETED:',jid)
     sys.exit(0)
 if r.status_code!=404: r.raise_for_status()
-run(BLENDER,'-b','--python-exit-code','1','--python',script)
+script_path = (ROOT / script).resolve()
+assert script_path.is_file(), f'Missing script: {script_path}'
+print('Blender script:', script_path, flush=True)
+(ROOT/'gpu-results.zip').unlink(missing_ok=True)
+run(BLENDER,'-b','--python-exit-code','1','--python',str(script_path))
 p=ROOT/'gpu-results.zip'
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
