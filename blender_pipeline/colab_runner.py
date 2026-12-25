@@ -15,7 +15,9 @@ jid=job['id']
 assert re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',jid)
 script=job['script']
 assert script=='blender_pipeline/gpu_bridge.py', 'Unapproved script'
-headers={'Authorization':'Bearer '+userdata.get('GITHUB_TOKEN'),'Accept':'application/vnd.github+json'}
+headers=globals().get('worker_headers')
+if headers is None:
+    headers={'Authorization':'Bearer '+userdata.get('GITHUB_TOKEN'),'Accept':'application/vnd.github+json'}
 url=f'https://api.github.com/repos/{REPO}/contents/gpu_results/{jid}.zip'
 r=requests.get(url,headers=headers,params={'ref':BRANCH},timeout=30)
 if r.status_code==200:
