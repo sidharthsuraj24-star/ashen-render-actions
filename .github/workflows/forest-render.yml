@@ -42,6 +42,29 @@ jobs:
             except Exception as e: print(k,e)
           assert pathlib.Path('forest.hdr').exists()
           PY
+      - name: Download CC0 vegetation
+        run: |
+          python3 - <<'PY'
+          import json,urllib.request,pathlib
+          def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'AstraGraphicsLab/1.0'}),timeout=90).read()
+          assets=json.loads(get('https://api.polyhaven.com/assets?t=models'))
+          for key in sorted(assets):
+            if not any(w in key for w in ('tree','pine','spruce','oak')): continue
+            try:
+              files=json.loads(get('https://api.polyhaven.com/files/'+key))
+              item=files['blend']['1k']['blend']
+              root=pathlib.Path('vegetation');root.mkdir(exist_ok=True)
+              (root/'tree.blend').write_bytes(get(item['url']))
+              for name,dep in item.get('include',{}).items():
+                p=root/name
+                assert p.resolve().is_relative_to(root.resolve())
+                p.parent.mkdir(parents=True,exist_ok=True)
+                p.write_bytes(get(dep['url']))
+              pathlib.Path('vegetation-source.txt').write_text('Poly Haven CC0: '+key+' '+item['url'])
+              break
+            except Exception as e: print(key,e)
+          else: raise RuntimeError('No usable tree asset')
+          PY
       - name: Render outdoor vehicle benchmark
         run: |
           cat > forest.py <<'PY'
@@ -72,6 +95,26 @@ jobs:
           l.new(noise.outputs['Fac'],ramp.inputs[0]);p=n.get('Principled BSDF');l.new(ramp.outputs[0],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.88
           bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.35;bump.inputs['Distance'].default_value=.015;l.new(noise.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
           bpy.context.object.data.materials.append(mat)
+          import random
+          random.seed(42)
+          with bpy.data.libraries.load('vegetation/tree.blend',link=False) as (src,dst):
+              dst.objects=src.objects
+          trees=[o for o in dst.objects if o and o.type=='MESH']
+          assert trees, 'No tree geometry'
+          for o in trees: s.collection.objects.link(o)
+          bpy.context.view_layer.update()
+          pts=[o.matrix_world@Vector(v) for o in trees for v in o.bound_box]
+          low=Vector(tuple(min(v[i] for v in pts) for i in range(3)))
+          high=Vector(tuple(max(v[i] for v in pts) for i in range(3)))
+          scale=7/max(high.z-low.z,.01)
+          transforms=[o.matrix_world.copy() for o in trees]
+          from mathutils import Matrix
+          for i in range(24):
+              x=random.choice([-1,1])*random.uniform(7,24);y=random.uniform(-3,38)
+              t=Matrix.Translation(Vector((x,y,0)))@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(scale*random.uniform(.75,1.3),4)@Matrix.Translation(-Vector(((low.x+high.x)/2,(low.y+high.y)/2,low.z)))
+              for o,m in zip(trees,transforms):
+                  clone=o.copy();clone.parent=None;s.collection.objects.link(clone);clone.matrix_world=t@m
+          for o in trees: bpy.data.objects.remove(o,do_unlink=True)
           bpy.ops.object.camera_add(location=(6,-8,2.5))
           cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,.75))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=48;s.camera=cam
           s.render.engine='CYCLES';s.cycles.samples=48;s.cycles.use_denoising=False
@@ -86,3 +129,4 @@ jobs:
           path: |
             forest-preview.png
             environment-source.txt
+            vegetation-source.txt
