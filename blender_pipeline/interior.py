@@ -40,4 +40,5 @@ for l,e,size,c in [((0,.2,2.5),450,2,(.75,.85,1)),((-1,-.5,1.8),250,1,(1,.75,.6)
  bpy.ops.object.light_add(type='AREA',location=l); o=bpy.context.object; o.data.energy=e; o.data.size=size; o.data.color=c; aim(o,(0,.3,.6))
 s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=128; s.cycles.use_denoising=False; s.render.resolution_x=1280; s.render.resolution_y=720; s.render.resolution_percentage=100; s.render.filepath='output/cockpit.png'
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('output/cockpit.blend'))
-bpy.ops.render.render(write_still=True)
+if not os.environ.get('ASHEN_GPU_ONLY'):
+ bpy.ops.render.render(write_still=True)
