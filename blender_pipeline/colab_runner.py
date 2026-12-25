@@ -5,9 +5,10 @@ REPO='sidharthsuraj24-star/ashen-render-actions'
 BRANCH='chatgpt-blender-connection-test'
 BLENDER='/content/blender-4.5.0-linux-x64/blender'
 def run(*args):
-    result = subprocess.run(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    print(result.stdout, flush=True)
-    result.check_returncode()
+    with subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1) as proc:
+        for line in proc.stdout:
+            print(line, end='', flush=True)
+        if proc.wait(): raise subprocess.CalledProcessError(proc.returncode,args)
 run('git','pull','--ff-only','origin',BRANCH)
 job=json.loads((ROOT/'blender_pipeline/job.json').read_text())
 jid=job['id']
@@ -32,5 +33,9 @@ with zipfile.ZipFile(p) as z:
     assert 'output/gpu_cockpit.png' in z.namelist()
 r=requests.put(url,headers=headers,json={'message':'GPU result '+jid,'branch':BRANCH,'content':base64.b64encode(p.read_bytes()).decode()},timeout=120)
 r.raise_for_status()
+preview=ROOT/'output/gpu_cockpit.png'
+preview_url=f'https://api.github.com/repos/{REPO}/contents/gpu_results/{jid}.png'
+pr=requests.put(preview_url,headers=headers,json={'message':'GPU preview '+jid,'branch':BRANCH,'content':base64.b64encode(preview.read_bytes()).decode()},timeout=120)
+pr.raise_for_status()
 print('JOB COMPLETE:',jid)
 print('Commit:',r.json()['commit']['sha'])
