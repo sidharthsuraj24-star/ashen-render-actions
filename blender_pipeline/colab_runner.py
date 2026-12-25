@@ -33,11 +33,28 @@ p=ROOT/'gpu-results.zip'
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
     assert 'output/gpu_cockpit.png' in z.namelist()
-r=requests.put(url,headers=headers,json={'message':'GPU result '+jid,'branch':BRANCH,'content':base64.b64encode(p.read_bytes()).decode()},timeout=120)
-r.raise_for_status()
 preview=ROOT/'output/gpu_cockpit.png'
-preview_url=f'https://api.github.com/repos/{REPO}/contents/gpu_results/{jid}.png'
-pr=requests.put(preview_url,headers=headers,json={'message':'GPU preview '+jid,'branch':BRANCH,'content':base64.b64encode(preview.read_bytes()).decode()},timeout=120)
-pr.raise_for_status()
+def upload(name,data):
+    endpoint=f'https://api.github.com/repos/{REPO}/contents/gpu_results/{name}'
+    existing=requests.get(endpoint,headers=headers,params={'ref':BRANCH},timeout=30)
+    if existing.status_code==200: return
+    if existing.status_code!=404: existing.raise_for_status()
+    response=requests.put(endpoint,headers=headers,json={'message':'GPU output '+name,'branch':BRANCH,'content':base64.b64encode(data).decode()},timeout=180)
+    if not response.ok: print('Upload HTTP status:',response.status_code,flush=True)
+    response.raise_for_status()
+upload(jid+'.png',preview.read_bytes())
+print('PREVIEW UPLOADED',flush=True)
+if p.stat().st_size<=8*1024*1024:
+    upload(jid+'.zip',p.read_bytes())
+else:
+    import hashlib
+    parts=[]
+    with p.open('rb') as f:
+        while True:
+            data=f.read(4*1024*1024)
+            if not data: break
+            name=f'{jid}.part{len(parts):03d}'
+            upload(name,data)
+            parts.append({'name':name,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+    upload(jid+'.manifest.json',json.dumps({'parts':parts,'bytes':p.stat().st_size}).encode())
 print('JOB COMPLETE:',jid)
-print('Commit:',r.json()['commit']['sha'])
