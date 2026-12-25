@@ -1,0 +1,88 @@
+name: Forest visual benchmark
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/forest-render.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - name: Recover verified vehicle package and forest lighting
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,hashlib,zipfile,urllib.request
+          p=pathlib.Path('gpu_results')
+          m=json.loads((p/'astra-vehicle-003.manifest.json').read_text())
+          with open('vehicle.zip','wb') as out:
+            for part in m['parts']:
+              b=(p/part['name']).read_bytes()
+              assert len(b)==part['bytes'] and hashlib.sha256(b).hexdigest()==part['sha256']
+              out.write(b)
+          with zipfile.ZipFile('vehicle.zip') as z:
+            names=[n for n in z.namelist() if n.lower().endswith('.glb')]
+            print(names)
+            n=min(names,key=lambda n:z.getinfo(n).file_size)
+            pathlib.Path('car.glb').write_bytes(z.read(n))
+          def get(url):
+            return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'AstraGraphicsLab/1.0'}),timeout=60).read()
+          assets=json.loads(get('https://api.polyhaven.com/assets?t=hdris'))
+          candidates=[k for k in assets if 'forest' in k and 'night' not in k]
+          for k in sorted(candidates):
+            try:
+              f=json.loads(get('https://api.polyhaven.com/files/'+k))
+              url=f['hdri']['2k']['hdr']['url']
+              pathlib.Path('forest.hdr').write_bytes(get(url))
+              pathlib.Path('environment-source.txt').write_text('Poly Haven CC0: '+k+' '+url)
+              break
+            except Exception as e: print(k,e)
+          assert pathlib.Path('forest.hdr').exists()
+          PY
+      - name: Render outdoor vehicle benchmark
+        run: |
+          cat > forest.py <<'PY'
+          import bpy, math
+          from mathutils import Vector
+          bpy.ops.wm.read_factory_settings(use_empty=True)
+          bpy.ops.import_scene.gltf(filepath='car.glb')
+          meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
+          assert meshes
+          points=[o.matrix_world@Vector(v) for o in meshes for v in o.bound_box]
+          lo=Vector(tuple(min(v[i] for v in points) for i in range(3)))
+          hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
+          center=(lo+hi)/2
+          for o in list(bpy.context.scene.objects):
+            if o.parent is None: o.location-=Vector((center.x,center.y,lo.z))
+          s=bpy.context.scene
+          s.world=bpy.data.worlds.new('Forest HDRI')
+          s.world.use_nodes=True
+          n=s.world.node_tree.nodes
+          e=n.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load('forest.hdr')
+          s.world.node_tree.links.new(e.outputs['Color'],n.get('Background').inputs['Color'])
+          bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-0.015))
+          mat=bpy.data.materials.new('Asphalt');mat.use_nodes=True
+          n=mat.node_tree.nodes;l=mat.node_tree.links
+          noise=n.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=180
+          coord=n.new('ShaderNodeTexCoord');l.new(coord.outputs['Object'],noise.inputs['Vector'])
+          ramp=n.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].color=(.025,.025,.025,1);ramp.color_ramp.elements[1].color=(.12,.12,.11,1)
+          l.new(noise.outputs['Fac'],ramp.inputs[0]);p=n.get('Principled BSDF');l.new(ramp.outputs[0],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.88
+          bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.35;bump.inputs['Distance'].default_value=.015;l.new(noise.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
+          bpy.context.object.data.materials.append(mat)
+          bpy.ops.object.camera_add(location=(6,-8,2.5))
+          cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,.75))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=48;s.camera=cam
+          s.render.engine='CYCLES';s.cycles.samples=24
+          s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100
+          s.render.filepath='forest-preview.png'
+          bpy.ops.render.render(write_still=True)
+          PY
+          blender -b -t 4 --python-exit-code 1 --python forest.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-visual-benchmark
+          path: |
+            forest-preview.png
+            environment-source.txt
