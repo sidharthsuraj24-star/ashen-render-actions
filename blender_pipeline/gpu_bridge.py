@@ -30,6 +30,7 @@ print('RENDER DEVICE:',s.cycles.device,flush=True)
 s.render.resolution_percentage=100
 out=root/'output'
 out.mkdir(exist_ok=True)
+exterior_pose=(s.camera.location.copy(),s.camera.rotation_euler.copy(),s.camera.data.lens)
 s.render.filepath=str(out/'gpu_cockpit.png')
 bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
@@ -143,6 +144,23 @@ if config.get('asset')=='generic_coupe':
  report['mobile_glb_bytes']=(out/'mobile.glb').stat().st_size
  report['mobile_size_gate']=report['mobile_glb_bytes']<15000000
  report['mobile_triangle_gate']=count<=60000
+ # Record game-space anchors using Blender coordinates (Z up).
+ report['driver_camera']={'position':list(cam.location),'rotation_euler':list(cam.rotation_euler),'lens_mm':cam.data.lens}
+ tires=[o for o in meshes if o.name.startswith('tire-low')]
+ report['wheel_anchors']=[{'name':o.name,'center':list(midpoint(o))} for o in tires]
+ report['forward_vector']=list(direction)
+ report['wheel_anchor_gate']=len(tires)==4
+ report['gameplay_verified']=False
+ # Render the actual exported mobile model after fresh import.
+ bpy.ops.object.select_all(action='DESELECT')
+ for o in meshes: o.select_set(True)
+ bpy.ops.object.delete(use_global=False)
+ bpy.ops.import_scene.gltf(filepath=str(out/'mobile.glb'))
+ fill.hide_render=True
+ cam.location,cam.rotation_euler,cam.data.lens=exterior_pose
+ s.render.filepath=str(out/'mobile_preview.png')
+ bpy.ops.render.render(write_still=True)
+ report['mobile_reimport_meshes']=sum(o.type=='MESH' for o in bpy.context.selected_objects)
  (out/'quality.json').write_text(json.dumps(report,indent=2))
 
 with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
@@ -151,5 +169,5 @@ with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
   z.write(f,f.relative_to(root))
  if config.get('asset')=='generic_coupe':
   z.write(root/'imported_coupe'/'license.txt','license.txt')
-  for name in ('driver.png','quality.json','mobile.glb'): z.write(out/name,'output/'+name)
+  for name in ('driver.png','quality.json','mobile.glb','mobile_preview.png'): z.write(out/name,'output/'+name)
 print('GPU BRIDGE SUCCESS')
