@@ -48,7 +48,8 @@ jobs:
           import json,urllib.request,pathlib
           def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'AstraGraphicsLab/1.0'}),timeout=90).read()
           assets=json.loads(get('https://api.polyhaven.com/assets?t=models'))
-          for key in sorted(assets):
+          for key in sorted(assets,key=lambda k: (not any(w in k for w in ('pine','spruce','fir','leaf','oak')),k)):
+            if any(w in key for w in ('dead','stump','log','bark','branch','root')): continue
             if not any(w in key for w in ('tree','pine','spruce','oak')): continue
             try:
               files=json.loads(get('https://api.polyhaven.com/files/'+key))
@@ -74,12 +75,14 @@ jobs:
           bpy.ops.import_scene.gltf(filepath='car.glb')
           meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
           assert meshes
+          bpy.context.view_layer.update()
           points=[o.matrix_world@Vector(v) for o in meshes for v in o.bound_box]
           lo=Vector(tuple(min(v[i] for v in points) for i in range(3)))
           hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
           center=(lo+hi)/2
           for o in list(bpy.context.scene.objects):
             if o.parent is None: o.location-=Vector((center.x,center.y,lo.z))
+          bpy.context.view_layer.update()
           s=bpy.context.scene
           s.world=bpy.data.worlds.new('Forest HDRI')
           s.world.use_nodes=True
@@ -115,6 +118,9 @@ jobs:
               for o,m in zip(trees,transforms):
                   clone=o.copy();clone.parent=None;s.collection.objects.link(clone);clone.matrix_world=t@m
           for o in trees: bpy.data.objects.remove(o,do_unlink=True)
+          for o in meshes:
+              o.hide_render=False
+          print('Scene mesh inventory:',[(o.name,tuple(round(v,2) for v in o.matrix_world.translation),o.hide_render) for o in s.objects if o.type=='MESH'])
           bpy.context.view_layer.update()
           bpy.ops.object.light_add(type='SUN',location=(0,-10,12))
           sun=bpy.context.object;sun.rotation_euler=(math.radians(28),math.radians(-25),math.radians(-30));sun.data.energy=2.5;sun.data.angle=.15
@@ -126,6 +132,10 @@ jobs:
           s.render.engine='CYCLES';s.cycles.samples=48;s.cycles.use_denoising=False
           s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100
           s.render.filepath='forest-preview.png'
+          bpy.context.view_layer.update()
+          hit,loc,normal,index,obj,matrix=s.ray_cast(bpy.context.evaluated_depsgraph_get(),cam.location,(Vector((0,0,.75))-cam.location).normalized())
+          print('Camera center ray:',hit,obj.name if obj else None,tuple(loc))
+          print('Car bounds:',tuple(lo),tuple(hi))
           bpy.ops.render.render(write_still=True)
           img=bpy.data.images.load('forest-preview.png',check_existing=False)
           import numpy as np
@@ -135,6 +145,7 @@ jobs:
           PY
           blender -b -t 4 --python-exit-code 1 --python forest.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: forest-visual-benchmark
           path: |
