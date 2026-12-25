@@ -1,5 +1,6 @@
 import bpy, os, runpy, pathlib, zipfile
-root=pathlib.Path.cwd()
+root=pathlib.Path(__file__).resolve().parent.parent
+os.chdir(root)
 job=root/'blender_pipeline'/'interior.py'
 if not job.is_file(): raise FileNotFoundError(job)
 # Existing script creates the baseline scene and output files.
