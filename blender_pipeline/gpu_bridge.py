@@ -38,58 +38,83 @@ if config.get('asset')=='generic_coupe':
  wheel=next(o for o in s.objects if o.name.startswith('steering-wheel-rim'))
  def midpoint(o): return sum((o.matrix_world@Vector(c) for c in o.bound_box),Vector())/8
  w=midpoint(wheel)
- seat=min((o for o in s.objects if o.name.startswith('seat-back')),key=lambda o:abs(midpoint(o).x-w.x))
- b=midpoint(seat)
- direction=w-b; direction.z=0
- if direction.length<.01: direction=Vector((0,-1,0))
+ from bpy_extras.object_utils import world_to_camera_view
+ dashboard=next(o for o in s.objects if o.name.startswith('dashboard-base_interior'))
+ windshield=next(o for o in s.objects if o.name.startswith('glass-windshield'))
+ seat=min((o for o in s.objects if o.name.startswith('seat-bottom')),key=lambda o:abs(midpoint(o).x-w.x))
+ base=midpoint(seat)
+ direction=midpoint(windshield)-base
+ direction.z=0
  direction.normalize()
+ side=Vector((-direction.y,direction.x,0))
  cam=s.camera
- cam.data.lens=22
- cam.data.clip_start=.015
- # Test several eye positions, with a soft cabin fill.
- bpy.ops.object.light_add(type='POINT',location=w-direction*.25+Vector((0,0,.35)))
- fill=bpy.context.object; fill.data.energy=12; fill.data.shadow_soft_size=.15
+ cam.data.clip_start=.01
  report=json.loads((out/'quality.json').read_text())
  attempts=[]
- best=-1
+ best=-1e9
  best_pose=None
- s.render.resolution_percentage=50
  old_samples=s.cycles.samples
- s.cycles.samples=12
- for back,height in [(.35,.30),(.50,.38),(.22,.25),(.42,.18),(.30,.42),(.55,.22)]:
-  cam.location=w-direction*back+Vector((0,0,height))
-  cam.rotation_euler=(direction+Vector((0,0,-.18))).to_track_quat('-Z','Y').to_euler()
-  deps=bpy.context.evaluated_depsgraph_get()
-  bpy.context.view_layer.update()
-  rays=[]
-  for x in (-.35,0,.35):
-   for y in (-.25,0,.25):
-    ray=cam.rotation_euler.to_quaternion()@Vector((x,y,-1)).normalized()
-    hit,loc,normal,index,obj,matrix=s.ray_cast(deps,cam.location,ray,distance=.12)
-    rays.append(bool(hit))
-  obstruction=sum(rays)/len(rays)
+ s.render.resolution_percentage=40
+ s.cycles.samples=10
+ bpy.ops.object.light_add(type='POINT',location=base+Vector((0,0,.45)))
+ fill=bpy.context.object
+ fill.data.energy=35
+ fill.data.shadow_soft_size=.12
+ # Search seat-relative positions and score actual visible cockpit geometry.
+ targets=[wheel,dashboard,windshield]
+ candidates=[]
+ for height in (.32,.42,.52):
+  for forward in (-.12,.05,.20):
+   for lateral in (0,.10,-.10):
+    eye=base+direction*forward+side*lateral+Vector((0,0,height))
+    aim=w.lerp(midpoint(windshield),.35)
+    cam.location=eye
+    cam.rotation_euler=(aim-eye).to_track_quat('-Z','Y').to_euler()
+    cam.data.lens=19
+    bpy.context.view_layer.update()
+    deps=bpy.context.evaluated_depsgraph_get()
+    hits={}
+    for target in targets:
+     pts=[target.matrix_world@v.co for v in target.data.vertices[::max(1,len(target.data.vertices)//40)]]
+     visible=0
+     for pt in pts:
+      uv=world_to_camera_view(s,cam,pt)
+      delta=pt-eye
+      if uv.z<=0 or not (0<uv.x<1 and 0<uv.y<1) or delta.length<.02: continue
+      hit,loc,normal,index,obj,matrix=s.ray_cast(deps,eye,delta.normalized(),distance=delta.length+.015)
+      if hit and obj.original==target: visible+=1
+     hits[target.name]=visible/max(1,len(pts))
+    semantic=sum(hits.values())
+    candidates.append((semantic,eye.copy(),cam.rotation_euler.copy(),hits))
+ for semantic,eye,rotation,hits in sorted(candidates,key=lambda c:c[0],reverse=True)[:6]:
+  cam.location=eye
+  cam.rotation_euler=rotation
+  fill.location=eye+side*.10
   tmp=out/'driver_candidate.png'
   s.render.filepath=str(tmp)
   bpy.ops.render.render(write_still=True)
   im=bpy.data.images.load(str(tmp),check_existing=False)
   pixels=im.pixels[:]
   values=[max(pixels[i:i+3]) for i in range(0,len(pixels),4)]
-  visible=sum(v>.035 for v in values)/len(values)
   mean=sum(values)/len(values)
-  score=visible-abs(mean-.22)*.5-obstruction*2
-  attempts.append({'back':back,'height':height,'visible_fraction':visible,'mean':mean,'score':score,'near_obstruction':obstruction})
+  visible=sum(v>.08 for v in values)/len(values)
+  score=semantic*3+visible-abs(mean-.25)
+  attempts.append({'eye':list(eye),'semantic_visibility':hits,'mean':mean,'visible_fraction':visible,'score':score})
   bpy.data.images.remove(im)
   if score>best:
-   best=score;best_pose=(cam.location.copy(),cam.rotation_euler.copy())
+   best=score
+   best_pose=(eye.copy(),rotation.copy())
  cam.location,cam.rotation_euler=best_pose
+ fill.location=cam.location+side*.10
  s.render.resolution_percentage=100
  s.cycles.samples=old_samples
  s.render.filepath=str(out/'driver.png')
  bpy.ops.render.render(write_still=True)
+ selected=max(attempts,key=lambda x:x['score'])
  report['camera_attempts']=attempts
- selected=max(attempts,key=lambda a:a['score'])
- report['interior_brightness_gate']=selected['visible_fraction']>.25
- report['interior_geometry_gate']=selected['near_obstruction']<.34
+ report['geometry_candidates']=len(candidates)
+ report['interior_semantic_gate']=all(v>.05 for v in selected['semantic_visibility'].values())
+ report['interior_brightness_gate']=selected['visible_fraction']>.4 and selected['mean']>.10
  report['visual_review_required']=True
  # Preserve master asset; create a separate texture-reduced mobile candidate.
  bpy.ops.object.select_all(action='DESELECT')
@@ -99,7 +124,7 @@ if config.get('asset')=='generic_coupe':
   o.data.calc_loop_triangles()
   if len(o.data.loop_triangles)>500:
    mod=o.modifiers.new('Mobile candidate reduction','DECIMATE')
-   mod.ratio=.5
+   mod.ratio=.46
  deps=bpy.context.evaluated_depsgraph_get()
  bpy.context.view_layer.update()
  count=0
