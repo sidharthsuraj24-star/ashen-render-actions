@@ -21,9 +21,12 @@ hi=Vector(tuple(max(p[i] for p in pts) for i in range(3)))
 center=(lo+hi)/2
 scale=max(hi-lo)
 out=root/'output';out.mkdir(exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=str(out/'cockpit.glb'),export_format='GLB')
+tires=[o for o in meshes if o.name.startswith('tire-low')]
+assert len(tires)==4, 'Expected four tires'
+ground=min((o.matrix_world@Vector(c)).z for o in tires for c in o.bound_box)
+
 def aim(o,p):o.rotation_euler=(p-o.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.mesh.primitive_plane_add(size=scale*200,location=(center.x,center.y,lo.z-scale*.0002))
+bpy.ops.mesh.primitive_plane_add(size=scale*200,location=(center.x,center.y,ground-scale*.0002))
 floor=bpy.context.object
 m=bpy.data.materials.new('Studio floor');m.use_nodes=True; bs=m.node_tree.nodes.get('Principled BSDF'); bs.inputs['Base Color'].default_value=(.055,.055,.055,1); bs.inputs['Roughness'].default_value=.55; floor.data.materials.append(m)
 bpy.ops.object.camera_add(location=center+Vector((1.25,-1.55,.85))*scale)
@@ -48,6 +51,14 @@ for mat in bpy.data.materials:
    bs.inputs['Coat Weight'].default_value=.35
    bs.inputs['Coat Roughness'].default_value=.12
 
+# Export only vehicle meshes after material corrections.
+bpy.ops.object.select_all(action='DESELECT')
+for o in meshes: o.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(out/'cockpit.glb'),export_format='GLB',use_selection=True)
+import json
+for o in meshes: o.data.calc_loop_triangles()
+report={'mesh_count':len(meshes),'triangles':sum(len(o.data.loop_triangles) for o in meshes),'tire_count':len(tires),'ground_z':ground,'glb_bytes':(out/'cockpit.glb').stat().st_size,'textures':[{'name':i.name,'size':list(i.size)} for i in bpy.data.images if i.source=='FILE']}
+(out/'quality.json').write_text(json.dumps(report,indent=2))
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'cockpit.blend'))
 print('IMPORTED MESHES:',len(meshes),'BOUNDS:',lo,hi)
