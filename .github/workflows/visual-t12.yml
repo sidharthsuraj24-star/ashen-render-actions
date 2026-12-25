@@ -1,0 +1,91 @@
+name: T12 lighting and camera lab
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/visual-t12.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t11-forest-impostor-proof
+          run-id: 51861433963
+          github-token: ${{ github.token }}
+          path: package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser
+        run: |
+          cd package/optimized
+          npm install --no-save three@0.180.0 playwright@1.58.2
+          npx playwright install chromium
+      - name: Improve camera and lighting
+        run: |
+          cd package/optimized
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          s=s.replace("import * as T from 'three';","import * as T from 'three';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';")
+          s=s.replace('scene.background=new T.Color(0x9eb4c2);','const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();pmrem.dispose();scene.environmentIntensity=.65;scene.background=new T.Color(0xa9c0cf);')
+          s=s.replace('const bounds=new T.Box3().setFromObject(car)','car.rotation.y=Math.PI;car.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(car)')
+          s=s.replace('rig.add(car);','rig.add(car);const shadowCanvas=document.createElement("canvas");shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext("2d");const grad=ctx.createRadialGradient(64,64,8,64,64,64);grad.addColorStop(0,"rgba(0,0,0,.65)");grad.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const contact=new T.Mesh(new T.PlaneGeometry(3.2,5.8),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;rig.add(contact);')
+          s=s.replace('new T.Vector3(0,cockpit?1.15:3,cockpit?0:7)','new T.Vector3(cockpit?-.38:0,cockpit?1.05:2.6,cockpit?.38:6.5)')
+          s=s.replace('new T.Vector3(0,cockpit?1.1:1,-8)','new T.Vector3(cockpit?-.38:0,cockpit?1.03:1,-8)')
+          s=s.replace('0xdceaff,0x56503b,2','0xdceaff,0x56503b,1.2').replace('0xffeed6,3','0xffeed6,2.5')
+          assert 'RoomEnvironment' in s and 'car.rotation.y=Math.PI' in s and 'shadowCanvas' in s
+          p.write_text(s)
+          PY
+      - name: Verify first frame, desktop and touch input
+        run: |
+          cd package/optimized
+          python3 -m http.server 8765 >/tmp/forest-test-server.log 2>&1 &
+          cat > test.mjs <<'JS'
+          import {chromium} from 'playwright';import fs from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const results=[];
+          try{
+            for(const mobile of [false,true]){
+              const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:960,height:540},hasTouch:mobile,isMobile:mobile});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+              await page.goto('http://127.0.0.1:8765');
+              await page.waitForFunction(()=>window.labMetrics?.triangles>0,{},{timeout:60000});
+              const start=await page.evaluate(()=>window.labMetrics);
+              await page.screenshot({timeout:60000,path:mobile?'mobile.png':'desktop.png'});
+              if(mobile){const b=await page.locator('[data-key=ArrowUp]').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();}else await page.keyboard.down('ArrowUp');
+              await page.waitForTimeout(2000);
+              const moved=await page.evaluate(()=>window.labMetrics);
+              if(mobile)await page.mouse.up();else await page.keyboard.up('ArrowUp');
+              const fps=await page.evaluate(()=>new Promise(resolve=>{let n=0;const s=performance.now();function t(now){n++;if(now-s>=2000)resolve(n*1000/(now-s));else requestAnimationFrame(t)}requestAnimationFrame(t)}));
+              await page.locator('#camera').click();
+              await page.waitForFunction(()=>window.labMetrics?.cockpit===true);
+              await page.screenshot({timeout:60000,path:mobile?'mobile-cockpit.png':'desktop-cockpit.png'});
+              results.push({mobile,start,moved,fps,errors});
+              fs.writeFileSync('browser-report.json',JSON.stringify(results,null,2));
+              console.log(JSON.stringify(results));
+              if(errors.length||moved.speed<=0||Math.abs(moved.z-start.z)<.02)throw Error('Input or browser validation failed');
+              await page.close();
+            }
+          }finally{await browser.close()}
+          JS
+          timeout 300 node test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t12-visual-proof
+          path: |
+            package/optimized/index.html
+            package/optimized/environment-lite.glb
+            package/optimized/car.glb
+            package/optimized/tree-*.png
+            package/optimized/trees.json
+            package/optimized/geometry-report.json
+            package/optimized/browser-report.json
+            package/optimized/desktop*.png
+            package/optimized/mobile*.png
+            package/*-source.txt
