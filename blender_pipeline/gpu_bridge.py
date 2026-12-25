@@ -33,10 +33,26 @@ out.mkdir(exist_ok=True)
 s.render.filepath=str(out/'gpu_cockpit.png')
 bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
+if config.get('asset')=='generic_coupe':
+ from mathutils import Vector
+ wheel=next(o for o in s.objects if o.name.startswith('steering-wheel-rim'))
+ seat=min((o for o in s.objects if o.name.startswith('seat-back')),key=lambda o:abs(o.matrix_world.translation.x-wheel.matrix_world.translation.x))
+ def midpoint(o): return sum((o.matrix_world@Vector(c) for c in o.bound_box),Vector())/8
+ w=midpoint(wheel); b=midpoint(seat)
+ direction=w-b; direction.z=0; direction.normalize()
+ cam=s.camera
+ cam.location=b+direction*.18+Vector((0,0,.22))
+ cam.rotation_euler=(direction+Vector((0,0,-.10))).to_track_quat('-Z','Y').to_euler()
+ cam.data.lens=22
+ cam.data.clip_start=.025
+ s.render.filepath=str(out/'driver.png')
+ bpy.ops.render.render(write_still=True)
+
 with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
  for name in ('cockpit.glb','gpu_cockpit.png','gpu_cockpit.blend'):
   f=out/name
   z.write(f,f.relative_to(root))
  if config.get('asset')=='generic_coupe':
   z.write(root/'imported_coupe'/'license.txt','license.txt')
+  for name in ('driver.png','quality.json'): z.write(out/name,'output/'+name)
 print('GPU BRIDGE SUCCESS')
