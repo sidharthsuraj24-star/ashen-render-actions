@@ -1,0 +1,28 @@
+import bpy, os, runpy, pathlib, zipfile
+root=pathlib.Path.cwd()
+job=root/'blender_pipeline'/'interior.py'
+if not job.is_file(): raise FileNotFoundError(job)
+# Existing script creates the baseline scene and output files.
+runpy.run_path(str(job),run_name='__main__')
+s=bpy.context.scene
+s.render.engine='CYCLES'
+p=bpy.context.preferences.addons['cycles'].preferences
+p.compute_device_type='OPTIX'
+p.get_devices()
+for d in p.devices: d.use=d.type=='OPTIX'
+if not any(d.use for d in p.devices): raise RuntimeError('OptiX GPU unavailable')
+s.cycles.device='GPU'
+s.cycles.use_denoising=True
+s.cycles.samples=128
+s.render.resolution_x=1920
+s.render.resolution_y=1080
+s.render.resolution_percentage=100
+out=root/'output'
+out.mkdir(exist_ok=True)
+s.render.filepath=str(out/'gpu_cockpit.png')
+bpy.ops.render.render(write_still=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
+with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
+ for f in out.rglob('*'):
+  if f.is_file(): z.write(f,f.relative_to(root))
+print('GPU BRIDGE SUCCESS')
