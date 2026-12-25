@@ -48,10 +48,48 @@ for x in (-.9,.9):
 for o in bpy.context.scene.objects:
  if o.type=='MESH':
   for poly in o.data.polygons: poly.use_smooth=True
+# Replace the rectangular seat shells with sculpted cross sections.
+def loft(name, sections, material):
+ verts=[]; faces=[]; n=48
+ for x,y,z,rx,ry in sections:
+  for i in range(n):
+   a=2*math.pi*i/n
+   verts.append((x+rx*math.cos(a),y+ry*math.sin(a),z))
+ for j in range(len(sections)-1):
+  for i in range(n): faces.append((j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i))
+ faces.extend([tuple(reversed(range(n))),tuple(range((len(sections)-1)*n,len(sections)*n))])
+ mesh=bpy.data.meshes.new(name); mesh.from_pydata(verts,[],faces); mesh.update()
+ o=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(o); o.data.materials.append(material)
+ for p in mesh.polygons:p.use_smooth=True
+ o.modifiers.new('Surface subdivision','SUBSURF').levels=2
+ return o
+for o in list(bpy.context.scene.objects):
+ if o.name.startswith(('Seat back','Headrest')): bpy.data.objects.remove(o,do_unlink=True)
+for x in (-.53,.53):
+ loft('Sculpted bucket shell',[(x,-.79,.34,.19,.10),(x,-.81,.43,.26,.13),(x,-.87,.64,.25,.11),(x,-.94,.87,.29,.10),(x,-.99,1.02,.19,.085),(x,-1.02,1.16,.14,.07),(x,-1.02,1.19,.06,.035)],carbon)
+ loft('Contoured seat upholstery',[(x,-.69,.38,.12,.045),(x,-.70,.48,.19,.07),(x,-.77,.68,.18,.07),(x,-.83,.86,.20,.065),(x,-.91,1.01,.12,.055),(x,-.94,1.12,.10,.045),(x,-.94,1.15,.04,.02)],red)
+ for side in (-1,1):
+  loft('Side support',[(x+side*.15,-.68,.40,.04,.05),(x+side*.20,-.70,.55,.065,.085),(x+side*.19,-.77,.75,.055,.075),(x+side*.22,-.83,.90,.06,.07),(x+side*.17,-.91,.98,.025,.03)],leather)
+# Add structural cabin framing and pedals.
+for x in (-.87,.87):
+ o=box('A pillar',(x,1.03,1.24),(.085,.10,.78),carbon,.025,-.48)
+ box('Roof side rail',(x,-.08,1.59),(.085,2.05,.09),carbon,.025)
+box('Windshield header',(0,.85,1.59),(1.8,.12,.09),carbon,.025)
+for x,w in [(-.64,.10),(-.45,.065)]:
+ box('Pedal',(x,.80,.24),(w,.035,.16),metal,.008,-.25)
+ for i in range(5):box('Pedal grip',(x,.776,.19+i*.022),(w*.8,.008,.009),leather,.002)
+# Recess the display into a dark bezel and add a readable instrument face.
+def lettering(body,loc,size,material):
+ bpy.ops.object.text_add(location=loc,rotation=(math.pi/2,0,0))
+ o=bpy.context.object;o.data.body=body;o.data.size=size;o.data.align_x='CENTER';o.data.materials.append(material)
+ bpy.ops.object.convert(target='MESH')
+lettering('ASTRA',(0,.685,.98),.042,glow)
+lettering('086',(-.53,.659,1.07),.052,glow)
+lettering('km/h',(-.53,.658,1.00),.025,glow)
 os.makedirs('output',exist_ok=True)
 bpy.ops.export_scene.gltf(filepath='output/cockpit.glb',export_format='GLB')
 def aim(o,p): o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.object.camera_add(location=(.38,-1.25,1.48)); cam=bpy.context.object; aim(cam,(0,.55,.65)); cam.data.lens=22; bpy.context.scene.camera=cam
+bpy.ops.object.camera_add(location=(.22,-1.72,1.46)); cam=bpy.context.object; aim(cam,(0,.55,.65)); cam.data.lens=20; bpy.context.scene.camera=cam
 for l,e,size,c in [((0,.2,2.5),450,2,(.75,.85,1)),((-1,-.5,1.8),250,1,(1,.75,.6)),((1,1.4,2),350,1,(.6,.8,1))]:
  bpy.ops.object.light_add(type='AREA',location=l); o=bpy.context.object; o.data.energy=e; o.data.size=size; o.data.color=c; aim(o,(0,.3,.6))
 s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=128; s.cycles.use_denoising=False; s.render.resolution_x=1280; s.render.resolution_y=720; s.render.resolution_percentage=100; s.render.filepath='output/cockpit.png'
