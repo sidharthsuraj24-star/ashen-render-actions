@@ -122,6 +122,38 @@ if config.get('asset')=='generic_coupe':
  bpy.ops.object.select_all(action='DESELECT')
  meshes=[o for o in s.objects if o.type=='MESH' and not any(m and m.name.lower().replace('-',' ')=='studio floor' for m in o.data.materials)]
  original_names=[o.name for o in meshes]
+ # Freeze world transforms before exporting selected meshes without their parents.
+ def bounds(o):
+  pts=[o.matrix_world@Vector(c) for c in o.bound_box]
+  return [[min(p[i] for p in pts) for i in range(3)],[max(p[i] for p in pts) for i in range(3)]]
+ def wheelpart(o): return o.name.startswith(('tire-low','wheel-full'))
+ report['wheel_bounds_before']={o.name:bounds(o) for o in meshes if wheelpart(o)}
+ for o in meshes:
+  world=o.matrix_world.copy()
+  o.parent=None
+  o.matrix_world=world
+ bpy.context.view_layer.update()
+ # Explicit opaque rubber and rim materials avoid imported alpha masking.
+ for o in meshes:
+  if not wheelpart(o): continue
+  for mat in o.data.materials:
+   if not mat or not mat.use_nodes: continue
+   for bs in mat.node_tree.nodes:
+    if bs.type!='BSDF_PRINCIPLED': continue
+    for key,val in [('Alpha',1),('Transmission Weight',0)]:
+     socket=bs.inputs[key]
+     for link in list(socket.links): mat.node_tree.links.remove(link)
+     socket.default_value=val
+ # Export wheel assemblies as independent nodes with centered pivots.
+ for o in meshes:
+  if not wheelpart(o): continue
+  bpy.ops.object.select_all(action='DESELECT')
+  o.select_set(True)
+  bpy.context.view_layer.objects.active=o
+  bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY',center='BOUNDS')
+ bpy.ops.object.select_all(action='DESELECT')
+ for o in meshes: o.select_set(True)
+ bpy.context.view_layer.update()
  report['protected_meshes']=[]
  for o in meshes:
   o.select_set(True)
@@ -171,6 +203,16 @@ if config.get('asset')=='generic_coupe':
  report['reimport_tire_gate']=report['reimport_tire_count']==4
  report['original_vehicle_meshes']=len(original_names)
  report['mobile_mesh_count_gate']=len(imported)==len(original_names)
+ report['wheel_bounds_after']={o.name:bounds(o) for o in imported if wheelpart(o)}
+ report['wheel_parts_after']=len(report['wheel_bounds_after'])
+ report['wheel_parts_before']=len(report['wheel_bounds_before'])
+ # Verify cockpit from the exported asset, not the master scene.
+ cam.location,cam.rotation_euler=best_pose
+ cam.data.lens=19
+ fill.hide_render=False
+ s.render.filepath=str(out/'mobile_driver.png')
+ bpy.ops.render.render(write_still=True)
+ report['mobile_driver_rendered']=True
  report['license_text']=(root/'imported_coupe'/'license.txt').read_text(errors='replace')[:12000]
  (out/'quality.json').write_text(json.dumps(report,indent=2))
 
@@ -180,5 +222,5 @@ with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
   z.write(f,f.relative_to(root))
  if config.get('asset')=='generic_coupe':
   z.write(root/'imported_coupe'/'license.txt','license.txt')
-  for name in ('driver.png','quality.json','mobile.glb','mobile_preview.png'): z.write(out/name,'output/'+name)
+  for name in ('driver.png','quality.json','mobile.glb','mobile_preview.png','mobile_driver.png'): z.write(out/name,'output/'+name)
 print('GPU BRIDGE SUCCESS')
