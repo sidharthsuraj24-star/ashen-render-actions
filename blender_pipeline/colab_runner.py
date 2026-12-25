@@ -57,6 +57,8 @@ if script=='blender_pipeline/source_preview.py':
 if job.get('asset')=='generic_coupe':
     upload(jid+'.driver.png',(ROOT/'output/driver.png').read_bytes())
     upload(jid+'.quality.json',(ROOT/'output/quality.json').read_bytes())
+    if (ROOT/'output/mobile_preview.png').is_file():
+        upload(jid+'.mobile.png',(ROOT/'output/mobile_preview.png').read_bytes())
 if p.stat().st_size<=8*1024*1024:
     upload(jid+'.zip',p.read_bytes())
 else:
