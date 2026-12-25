@@ -1,0 +1,189 @@
+name: T11 forest impostor and browser proof
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/forest-impostor.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  optimize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t08-playable-assets
+          run-id: 51807486641
+          github-token: ${{ github.token }}
+          path: package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install tooling
+        run: |
+          cd package/optimized
+          npm install --no-save three@0.180.0 playwright@1.58.2 @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer
+          npx playwright install chromium
+          sed -i 's|https://cdn.jsdelivr.net/npm/three@0.180.0/|./node_modules/three/|g' index.html
+      - name: Bake original forest into three orthographic views
+        run: |
+          cd package/optimized
+          python3 -m http.server 8765 >/tmp/forest-server.log 2>&1 &
+          cat > bake.html <<'HTML'
+          <!doctype html><html><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script><script type="module">
+          import * as T from 'three';
+          import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+          import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+          window.bake=async()=>{
+            const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+            const {scene:source}=await loader.loadAsync('environment.glb');
+            source.updateMatrixWorld(true);
+            const groups=new Map();
+            source.traverse(o=>{
+              if(!o.isMesh)return;
+              const key=o.geometry.uuid;
+              if(!groups.has(key))groups.set(key,[]);
+              let a=groups.get(key);
+              if(o.isInstancedMesh){
+                for(let i=0;i<o.count;i++){const m=new T.Matrix4();o.getMatrixAt(i,m);a.push({o,m:o.matrixWorld.clone().multiply(m)});}
+              }else a.push({o,m:o.matrixWorld.clone()});
+            });
+            const parts=[...groups.values()].filter(g=>g.length===56);
+            if(!parts.length)throw Error('No repeated tree component found');
+            const boxes=Array.from({length:56},()=>new T.Box3());
+            for(const g of parts)for(let i=0;i<56;i++){
+              g[i].o.geometry.computeBoundingBox();
+              boxes[i].union(g[i].o.geometry.boundingBox.clone().applyMatrix4(g[i].m));
+            }
+            const dims=boxes.map(b=>{const s=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());return {x:c.x,y:b.min.y,z:c.z,w:Math.hypot(s.x,s.z)*1.08,h:s.y*1.04};});
+            if(dims.some(d=>!Number.isFinite(d.h)||d.h<1||d.h>20||d.w>25))throw Error('Tree instance grouping rejected: '+JSON.stringify(dims));
+            const scene=new T.Scene(),d=dims[0];
+            scene.add(new T.HemisphereLight(0xe9f2ff,0x655c40,2.2));
+            const sun=new T.DirectionalLight(0xffebd2,2.7);sun.position.set(5,8,4);scene.add(sun);
+            for(const g of parts){const {o,m}=g[0];const mesh=new T.Mesh(o.geometry,o.material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(m);scene.add(mesh);}
+            const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+            r.setSize(512,768);r.setClearColor(0,0);r.toneMapping=T.ACESFilmicToneMapping;
+            const camera=new T.OrthographicCamera(-d.w/2,d.w/2,d.h/2,-d.h/2,.1,100);
+            const center=new T.Vector3(d.x,d.y+d.h/2,d.z),images=[];
+            for(let i=0;i<3;i++){
+              const a=i*Math.PI/3;
+              camera.position.copy(center).add(new T.Vector3(Math.sin(a)*30,0,Math.cos(a)*30));camera.lookAt(center);
+              r.render(scene,camera);r.getContext().finish();
+              images.push(r.domElement.toDataURL('image/png'));
+            }
+            r.dispose();
+            return {images,dims,components:parts.length};
+          };
+          </script></html>
+          HTML
+          cat > bake.mjs <<'JS'
+          import {chromium} from 'playwright';import fs from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const page=await browser.newPage({viewport:{width:512,height:768}});
+            page.on('pageerror',e=>console.error(e));
+            await page.goto('http://127.0.0.1:8765/bake.html');
+            await page.waitForFunction(()=>typeof window.bake==='function');
+            const {images,dims,components}=await page.evaluate(()=>window.bake());
+            for(let i=0;i<images.length;i++)fs.writeFileSync('tree-'+i+'.png',Buffer.from(images[i].split(',')[1],'base64'));
+            fs.writeFileSync('trees.json',JSON.stringify({dims,components},null,2));
+            console.log('Baked',dims.length,'trees,',components,'components');
+          }finally{await browser.close()}
+          JS
+          timeout 300 node bake.mjs
+      - name: Remove heavy source tree geometry from runtime GLB
+        run: |
+          cd package/optimized
+          cat > strip.mjs <<'JS'
+          import {NodeIO} from '@gltf-transform/core';
+          import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+          import {prune} from '@gltf-transform/functions';
+          import {MeshoptDecoder,MeshoptEncoder} from 'meshoptimizer';
+          import fs from 'node:fs';
+          await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready]);
+          const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder});
+          const doc=await io.read('environment.glb'),root=doc.getRoot();
+          const refs=new Map();
+          for(const n of root.listNodes()){
+            const m=n.getMesh();if(!m)continue;
+            const e=n.getExtension('EXT_mesh_gpu_instancing');
+            const a=e&&(e.getAttribute('TRANSLATION')||e.getAttribute('ROTATION')||e.getAttribute('SCALE'));
+            if(!refs.has(m))refs.set(m,[]);
+            refs.get(m).push({n,count:a?a.getCount():1});
+          }
+          const tris=m=>m.listPrimitives().reduce((s,p)=>s+(p.getMode()===4?Math.floor((p.getIndices()||p.getAttribute('POSITION')).getCount()/3):0),0);
+          const expanded=()=>[...refs].reduce((s,[m,ns])=>s+tris(m)*ns.reduce((t,x)=>t+x.count,0),0);
+          const before=expanded();let removed=0;
+          for(const [m,ns] of refs)if(ns.reduce((s,x)=>s+x.count,0)===56){
+            removed+=tris(m)*56;for(const {n} of ns)n.dispose();m.dispose();
+          }
+          const after=before-removed+56*6;
+          if(removed/before<.9||after>1000000)throw Error('Geometry target not met: '+after+' of '+before);
+          await doc.transform(prune());
+          for(const e of root.listExtensionsUsed())if(e.extensionName==='EXT_meshopt_compression')e.dispose();
+          await io.write('environment-lite.glb',doc);
+          fs.writeFileSync('geometry-report.json',JSON.stringify({before,removed,afterIncludingCards:after,ratio:before/after,environmentBytes:fs.statSync('environment-lite.glb').size,originalBytes:fs.statSync('environment.glb').size},null,2));
+          console.log(fs.readFileSync('geometry-report.json','utf8'));
+          JS
+          node --max-old-space-size=6144 strip.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          s=s.replace("loader.loadAsync('./environment.glb')","loader.loadAsync('./environment-lite.glb')")
+          s=s.replace('renderer.shadowMap.enabled=true','renderer.shadowMap.enabled=false')
+          s=s.replace('renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))','renderer.setPixelRatio(1)')
+          insert="""const td=await (await fetch('./trees.json')).json();const texLoader=new T.TextureLoader();for(let j=0;j<3;j++){const tex=await texLoader.loadAsync('./tree-'+j+'.png');tex.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map:tex,alphaTest:.4,side:T.DoubleSide,toneMapped:false});const cards=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,td.dims.length);const dummy=new T.Object3D();td.dims.forEach((d,i)=>{dummy.position.set(d.x,d.y+d.h/2,d.z);dummy.scale.set(d.w,d.h,1);dummy.rotation.set(0,j*Math.PI/3,0);dummy.updateMatrix();cards.setMatrixAt(i,dummy.matrix)});cards.instanceMatrix.needsUpdate=true;scene.add(cards);}"""
+          assert 'scene.add(env.scene);' in s
+          s=s.replace('scene.add(env.scene);','scene.add(env.scene);'+insert)
+          s=s.replace('renderer.render(scene,camera);status.textContent','renderer.render(scene,camera);window.labMetrics={triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,x:rig.position.x,z:rig.position.z,speed,cockpit};status.textContent')
+          p.write_text(s)
+          PY
+      - name: Verify first frame, desktop and touch input
+        run: |
+          cd package/optimized
+          python3 -m http.server 8765 >/tmp/forest-test-server.log 2>&1 &
+          cat > test.mjs <<'JS'
+          import {chromium} from 'playwright';import fs from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const results=[];
+          try{
+            for(const mobile of [false,true]){
+              const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:960,height:540},hasTouch:mobile,isMobile:mobile});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+              await page.goto('http://127.0.0.1:8765');
+              await page.waitForFunction(()=>window.labMetrics?.triangles>0,{},{timeout:60000});
+              const start=await page.evaluate(()=>window.labMetrics);
+              await page.screenshot({timeout:60000,path:mobile?'mobile.png':'desktop.png'});
+              if(mobile){const b=await page.locator('[data-key=ArrowUp]').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();}else await page.keyboard.down('ArrowUp');
+              await page.waitForTimeout(2000);
+              const moved=await page.evaluate(()=>window.labMetrics);
+              if(mobile)await page.mouse.up();else await page.keyboard.up('ArrowUp');
+              const fps=await page.evaluate(()=>new Promise(resolve=>{let n=0;const s=performance.now();function t(now){n++;if(now-s>=2000)resolve(n*1000/(now-s));else requestAnimationFrame(t)}requestAnimationFrame(t)}));
+              await page.locator('#camera').click();
+              await page.waitForFunction(()=>window.labMetrics?.cockpit===true);
+              await page.screenshot({timeout:60000,path:mobile?'mobile-cockpit.png':'desktop-cockpit.png'});
+              results.push({mobile,start,moved,fps,errors});
+              fs.writeFileSync('browser-report.json',JSON.stringify(results,null,2));
+              console.log(JSON.stringify(results));
+              if(errors.length||moved.speed<=0||Math.abs(moved.z-start.z)<.02)throw Error('Input or browser validation failed');
+              await page.close();
+            }
+          }finally{await browser.close()}
+          JS
+          timeout 300 node test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t11-forest-impostor-proof
+          path: |
+            package/optimized/index.html
+            package/optimized/environment-lite.glb
+            package/optimized/car.glb
+            package/optimized/tree-*.png
+            package/optimized/trees.json
+            package/optimized/geometry-report.json
+            package/optimized/browser-report.json
+            package/optimized/desktop*.png
+            package/optimized/mobile*.png
+            package/*-source.txt
