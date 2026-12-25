@@ -1,0 +1,113 @@
+name: T13 metric road materials and fixed-step driving
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/road-t13.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t12-visual-proof
+          run-id: 51861962354
+          github-token: ${{ github.token }}
+          path: package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser
+        run: |
+          cd package/optimized
+          npm install --no-save three@0.180.0 playwright@1.58.2
+          npx playwright install chromium
+      - name: Apply metric terrain UVs, lighting and fixed step vehicle movement
+        run: |
+          cd package/optimized
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          def rep(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b,1)
+          rep('<head>','<head><meta charset="UTF-8">')
+          rep('antialias:true','antialias:false')
+          rep('button{padding:18px;touch-action:none;font-size:20px}','button{padding:13px 19px;min-width:48px;touch-action:none;font:600 19px system-ui;background:#182028dd;color:white;border:1px solid #ffffff40;border-radius:10px}button:active{background:#496476}#status{border-radius:9px;font-variant-numeric:tabular-nums}#controls{bottom:12px;gap:8px}')
+          rep('scene.environment=pmrem.fromScene(room,.04).texture;','const carEnv=pmrem.fromScene(room,.04).texture;')
+          rep('scene.background=new T.Color(0xa9c0cf);scene.fog=new T.FogExp2(0x9eb4c2,.012);','''scene.background=new T.Color(0xbacbd5);scene.fog=new T.FogExp2(0xbacbd5,.014);
+          const skyGeom=new T.SphereGeometry(180,24,12),skyPos=skyGeom.attributes.position,skyColors=[];
+          const horizon=new T.Color(0xd3dce3),zenith=new T.Color(0x517caa);
+          for(let i=0;i<skyPos.count;i++){const t=Math.pow(Math.max(0,skyPos.getY(i)/180),.65);const c=horizon.clone().lerp(zenith,t);skyColors.push(c.r,c.g,c.b);}
+          skyGeom.setAttribute('color',new T.Float32BufferAttribute(skyColors,3));const sky=new T.Mesh(skyGeom,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));sky.renderOrder=-10;scene.add(sky);''')
+          rep('scene.add(env.scene);','''scene.add(env.scene);env.scene.updateMatrixWorld(true);
+          const mapped=[];const v=new T.Vector3();env.scene.traverse(o=>{
+            if(!o.isMesh||Array.isArray(o.material))return;const mat=o.material;
+            const road=mat.name==='Asphalt PBR',ground=mat.name==='Forest floor PBR';if(!road&&!ground)return;
+            const geom=o.geometry.clone(),pos=geom.attributes.position,uv=new Float32Array(pos.count*2),tile=road?2.5:3.5;
+            for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);uv[2*i]=v.x/tile;uv[2*i+1]=v.z/tile;}
+            geom.setAttribute('uv',new T.BufferAttribute(uv,2));o.geometry=geom;
+            for(const t of [mat.map,mat.normalMap,mat.roughnessMap,mat.metalnessMap])if(t){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,1);t.offset.set(0,0);t.rotation=0;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;}
+            mat.color.setRGB(...(road?[.46,.49,.52]:[.38,.48,.34]));mat.roughness=.92;mat.normalScale?.set(.45,.45);mat.envMapIntensity=0;mat.needsUpdate=true;mapped.push({name:mat.name,tile,vertices:pos.count});
+          });if(mapped.length!==2)throw Error('Expected two metric ground surfaces: '+JSON.stringify(mapped));window.materialAudit=mapped;''')
+          rep('alphaTest:.4,side:T.DoubleSide,toneMapped:false','alphaTest:.4,side:T.DoubleSide,toneMapped:false,color:new T.Color().setRGB(1.32,1.5,1.24)')
+          rep('o.castShadow=true;o.receiveShadow=true','o.castShadow=true;o.receiveShadow=true;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m.isMeshStandardMaterial){m.envMap=carEnv;m.envMapIntensity=.55;m.needsUpdate=true;}}')
+          rep('let speed=0,last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-last)/1000);last=now;','let speed=0,last=performance.now(),bank=0,simSteps=0;const dt=1/60;renderer.setAnimationLoop(now=>{bank+=Math.max(0,Math.min(.75,(now-last)/1000));last=now;while(bank>=dt){bank-=dt;simSteps++;')
+          rep('rig.position.z=T.MathUtils.clamp(rig.position.z,-85,85);const offset','rig.position.z=T.MathUtils.clamp(rig.position.z,-85,85);}const offset')
+          rep('speed,cockpit};status.textContent','speed,cockpit,simSteps,materialAudit:mapped};status.textContent')
+          p.write_text(s)
+          PY
+      - name: Verify first frame, desktop and touch input
+        run: |
+          cd package/optimized
+          rm -f desktop.png desktop-cockpit.png mobile.png mobile-cockpit.png browser-report.json
+          python3 -m http.server 8765 >/tmp/forest-test-server.log 2>&1 &
+          cat > test.mjs <<'JS'
+          import {chromium} from 'playwright';import fs from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const results=[];
+          try{
+            for(const mobile of [false,true]){
+              const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:960,height:540},hasTouch:mobile,isMobile:mobile});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+              await page.goto('http://127.0.0.1:8765');
+              await page.waitForFunction(()=>window.labMetrics?.triangles>0,{},{timeout:60000});
+              const start=await page.evaluate(()=>window.labMetrics);
+              await page.screenshot({timeout:60000,path:mobile?'mobile.png':'desktop.png'});
+              const cdp=mobile?await page.context().newCDPSession(page):null;
+              if(mobile){const b=await page.locator('[data-key=ArrowUp]').boundingBox();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});}else await page.keyboard.down('ArrowUp');
+              await page.waitForFunction(z=>Math.abs(window.labMetrics.z-z)>.2,start.z,{timeout:25000});
+              const moved=await page.evaluate(()=>window.labMetrics);
+              if(mobile)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await page.keyboard.up('ArrowUp');
+              const fps=await page.evaluate(()=>new Promise(resolve=>{let n=0;const s=performance.now();function t(now){n++;if(now-s>=2000)resolve(n*1000/(now-s));else requestAnimationFrame(t)}requestAnimationFrame(t)}));
+              if(mobile)await page.locator('#camera').tap();else await page.locator('#camera').click();
+              await page.waitForFunction(()=>window.labMetrics?.cockpit===true);
+              await page.screenshot({timeout:60000,path:mobile?'mobile-cockpit.png':'desktop-cockpit.png'});
+              results.push({mobile,start,moved,fps,errors});
+              fs.writeFileSync('browser-report.json',JSON.stringify(results,null,2));
+              console.log(JSON.stringify(results));
+              if(errors.length||moved.speed<=0||Math.abs(moved.z-start.z)<.2)throw Error('Input or browser validation failed');
+              await page.close();
+            }
+          }finally{await browser.close()}
+          JS
+          timeout 300 node test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t13-road-proof
+          path: |
+            package/optimized/index.html
+            package/optimized/environment-lite.glb
+            package/optimized/car.glb
+            package/optimized/tree-*.png
+            package/optimized/trees.json
+            package/optimized/geometry-report.json
+            package/optimized/browser-report.json
+            package/optimized/desktop*.png
+            package/optimized/mobile*.png
+            package/*-source.txt
