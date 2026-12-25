@@ -1,0 +1,153 @@
+{
+  "mesh_count": 93,
+  "triangles": 113702,
+  "tire_count": 4,
+  "ground_z": -0.0011320968624204397,
+  "glb_bytes": 37673256,
+  "textures": [
+    {
+      "name": "car-body_baseColor.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_metallicRoughness.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_normal.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "front-grille-texture_baseColor.png",
+      "size": [
+        512,
+        256
+      ]
+    },
+    {
+      "name": "interior_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "mechanics_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_metallicRoughness.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_normal.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "media_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "tire-low.001_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "camera_attempts": [
+    {
+      "back": 0.35,
+      "height": 0.3,
+      "visible_fraction": 0.8865123456790124,
+      "mean": 0.456901296254892,
+      "score": 0.7680616975515664
+    },
+    {
+      "back": 0.5,
+      "height": 0.38,
+      "visible_fraction": 0.005640432098765432,
+      "mean": 0.001127935196014328,
+      "score": -0.1037956003032274
+    },
+    {
+      "back": 0.22,
+      "height": 0.25,
+      "visible_fraction": 0.006790123456790123,
+      "mean": 0.001474612770522341,
+      "score": -0.1024725701579487
+    }
+  ],
+  "interior_brightness_gate": true,
+  "mobile_glb_bytes": 26449524
+}
