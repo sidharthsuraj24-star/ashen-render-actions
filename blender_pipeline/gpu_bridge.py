@@ -4,6 +4,7 @@ os.chdir(root)
 job=root/'blender_pipeline'/'interior.py'
 if not job.is_file(): raise FileNotFoundError(job)
 # Existing script creates the baseline scene and output files.
+os.environ['ASHEN_GPU_ONLY']='1'
 runpy.run_path(str(job),run_name='__main__')
 s=bpy.context.scene
 s.render.engine='CYCLES'
@@ -24,6 +25,7 @@ s.render.filepath=str(out/'gpu_cockpit.png')
 bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'gpu_cockpit.blend'))
 with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in out.rglob('*'):
-  if f.is_file(): z.write(f,f.relative_to(root))
+ for name in ('cockpit.glb','gpu_cockpit.png','gpu_cockpit.blend'):
+  f=out/name
+  z.write(f,f.relative_to(root))
 print('GPU BRIDGE SUCCESS')
