@@ -43,12 +43,16 @@ for mat in bpy.data.materials:
  for bs in mat.node_tree.nodes:
   if bs.type!='BSDF_PRINCIPLED': continue
   if mat.name.startswith('Glass ext'):
-   for key,val in [('Base Color',(.85,.91,.96,1)),('Roughness',.035),('Metallic',0),('Transmission Weight',1),('Alpha',1)]:
+   for key,val in [('Base Color',(.85,.91,.96,1)),('Roughness',.08),('Metallic',0),('Transmission Weight',1),('Alpha',1)]:
     socket=bs.inputs[key]
     for link in list(socket.links): mat.node_tree.links.remove(link)
     socket.default_value=val
   elif mat.name=='car-body':
-   bs.inputs['Coat Weight'].default_value=.35
+   for key,val in [('Metallic',.45),('Roughness',.27)]:
+    socket=bs.inputs[key]
+    for link in list(socket.links): mat.node_tree.links.remove(link)
+    socket.default_value=val
+   bs.inputs['Coat Weight'].default_value=.25
    bs.inputs['Coat Roughness'].default_value=.12
 
 # Export only vehicle meshes after material corrections.
