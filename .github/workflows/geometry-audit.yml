@@ -1,0 +1,49 @@
+name: T10 geometry complexity audit
+on:
+  push:
+    branches: [chatgpt-blender-connection-test]
+    paths: ['.github/workflows/geometry-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: t08-playable-assets
+          run-id: 51807486641
+          github-token: ${{ github.token }}
+          path: package
+      - name: Audit geometry and texture complexity
+        run: |
+          python3 - <<'PY'
+          import json,struct,pathlib,collections
+          report={}
+          for p in pathlib.Path('package/optimized').glob('*.glb'):
+              with p.open('rb') as f:
+                  magic,version,total=struct.unpack('<4sII',f.read(12))
+                  assert magic==b'glTF' and version==2
+                  n,kind=struct.unpack('<I4s',f.read(8))
+                  assert kind==b'JSON'
+                  d=json.loads(f.read(n))
+              meshes=d.get('meshes',[]); access=d.get('accessors',[])
+              def triangles(m):
+                  return sum(access[q['indices'] if 'indices' in q else q['attributes']['POSITION']]['count']//3 for q in m['primitives'] if q.get('mode',4)==4)
+              counts=[triangles(m) for m in meshes]
+              refs=collections.Counter(o['mesh'] for o in d.get('nodes',[]) if 'mesh' in o)
+              instances=collections.Counter()
+              for o in d.get('nodes',[]):
+                  if 'mesh' not in o: continue
+                  a=o.get('extensions',{}).get('EXT_mesh_gpu_instancing',{}).get('attributes',{})
+                  instances[o['mesh']]+=access[next(iter(a.values()))]['count'] if a else 1
+              report[p.name]={'bytes':p.stat().st_size,'unique_triangles':sum(counts),'instanced_triangles':sum(counts[i]*v for i,v in instances.items()),'mesh_nodes':sum(refs.values()),'unique_meshes':len(meshes),'materials':len(d.get('materials',[])),'images':len(d.get('images',[])),'largest_meshes':sorted([{'name':m.get('name',str(i)),'triangles':counts[i],'instances':instances[i],'expanded_triangles':counts[i]*instances[i]} for i,m in enumerate(meshes)],key=lambda x:x['expanded_triangles'],reverse=True)[:20]}
+          assert len(report)==2,report
+          pathlib.Path('geometry-audit.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t10-geometry-audit
+          path: geometry-audit.json
