@@ -1,0 +1,4 @@
+{
+  "id": "bridge-v2-test-001",
+  "script": "blender_pipeline/gpu_bridge.py"
+}
