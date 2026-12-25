@@ -1,0 +1,356 @@
+{
+  "mesh_count": 93,
+  "triangles": 113702,
+  "tire_count": 4,
+  "ground_z": -0.0011320968624204397,
+  "glb_bytes": 37673276,
+  "textures": [
+    {
+      "name": "car-body_baseColor.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_metallicRoughness.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "car-body_normal.png",
+      "size": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "front-grille-texture_baseColor.png",
+      "size": [
+        512,
+        256
+      ]
+    },
+    {
+      "name": "interior_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "interior_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "mechanics_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_metallicRoughness.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "mechanics_normal.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "media_baseColor.png",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "tire-low.001_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "tire-low.001_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_baseColor.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_metallicRoughness.png",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "wheel-brake-disc_normal.png",
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "camera_attempts": [
+    {
+      "eye": [
+        0.5394044518470764,
+        0.7199977040290833,
+        0.9569339752197266
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.7142857142857143,
+        "dashboard-base_interior_0": 0.5609756097560976,
+        "glass-windshield_Glass ext_0": 0.425531914893617
+      },
+      "mean": 0.27035378903075735,
+      "visible_fraction": 0.9165822723765432,
+      "score": 5.9986082001520735
+    },
+    {
+      "eye": [
+        0.5394044518470764,
+        0.7199977040290833,
+        0.8569340109825134
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.6428571428571429,
+        "dashboard-base_interior_0": 0.5121951219512195,
+        "glass-windshield_Glass ext_0": 0.5106382978723404
+      },
+      "mean": 0.26840945786138215,
+      "visible_fraction": 0.9397665895061729,
+      "score": 5.918428819686899
+    },
+    {
+      "eye": [
+        0.5394044518470764,
+        0.7199977040290833,
+        0.7569340467453003
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.7380952380952381,
+        "dashboard-base_interior_0": 0.43902439024390244,
+        "glass-windshield_Glass ext_0": 0.3829787234042553
+      },
+      "mean": 0.2592396514823189,
+      "visible_fraction": 0.9630594135802469,
+      "score": 5.634114817328116
+    },
+    {
+      "eye": [
+        0.4394044280052185,
+        0.7199977040290833,
+        0.9569339752197266
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.6428571428571429,
+        "dashboard-base_interior_0": 0.43902439024390244,
+        "glass-windshield_Glass ext_0": 0.3829787234042553
+      },
+      "mean": 0.2771385699289163,
+      "visible_fraction": 0.9134837962962963,
+      "score": 5.280925995883282
+    },
+    {
+      "eye": [
+        0.4394044280052185,
+        0.7199977040290833,
+        0.8569340109825134
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5952380952380952,
+        "dashboard-base_interior_0": 0.36585365853658536,
+        "glass-windshield_Glass ext_0": 0.44680851063829785
+      },
+      "mean": 0.27155157308839023,
+      "visible_fraction": 0.9456983024691358,
+      "score": 5.1478475226196805
+    },
+    {
+      "eye": [
+        0.339404433965683,
+        0.7199977040290833,
+        0.9569339752197266
+      ],
+      "semantic_visibility": {
+        "steering-wheel-rim_interior_0": 0.5952380952380952,
+        "dashboard-base_interior_0": 0.4146341463414634,
+        "glass-windshield_Glass ext_0": 0.3617021276595745
+      },
+      "mean": 0.27506445640043287,
+      "visible_fraction": 0.9302059220679012,
+      "score": 5.019864573384868
+    }
+  ],
+  "geometry_candidates": 27,
+  "interior_semantic_gate": true,
+  "interior_brightness_gate": true,
+  "visual_review_required": true,
+  "protected_meshes": [
+    "steering-wheel-rim_interior_0",
+    "steering-wheel-frame_interior_0",
+    "steering-wheel-center_interior_0",
+    "steering-wheel-base_interior_0",
+    "interior-roof-rear-trim_interior_0",
+    "interior-roof-rear-trim.002_interior_0",
+    "wheel-arch-rear_mechanics_0",
+    "headlight-lens.l_Glass - Clear_0",
+    "headlight-base.l_car-body_0",
+    "headlight-drl.l_car-body_0",
+    "headlights.l_Glass - Clear - Bumps_0",
+    "headlights.l_car-body_0",
+    "headlight-indicator.l_Glass - Clear - Ridged _0",
+    "headlight-lens.r_Glass - Clear_0",
+    "headlight-indicator.r_Glass - Clear - Ridged _0",
+    "headlight-base.r_car-body_0",
+    "headlight-drl.r_car-body_0",
+    "headlights.r_Glass - Clear - Bumps_0",
+    "headlights.r_car-body_0",
+    "taillight-01_Glass - Red_0",
+    "taillight-01_Glass - Clear - Ridged - UV_0",
+    "taillight-led_Glass - Red - Rough_0",
+    "body_car-body_0",
+    "body_black-metal_0",
+    "rear-bumper_car-body_0",
+    "door.l_car-body_0",
+    "front-bumper_car-body_0",
+    "hood_car-body_0",
+    "side-fender.l_car-body_0",
+    "trunk_car-body_0",
+    "side-fender.r_car-body_0",
+    "door.r_car-body_0",
+    "side-fender-aero.l_car-body_0",
+    "side-fender-aero.r_car-body_0",
+    "rearview-mirror_base.l_car-body_0",
+    "rearview-mirror.l_car-body_0",
+    "rearview-mirror.r_car-body_0",
+    "rearview-mirror_base.r_car-body_0",
+    "windows-trim.r_Rubber - Black_0",
+    "windows-trim.l_Rubber - Black_0",
+    "front-bumper-frame_car-body_0",
+    "front-bumper-lip_car-body_0",
+    "rear-diffusor-v2_car-body_0",
+    "hood-grill_car-body_0",
+    "brake-caliper_wheel-brake-disc_0",
+    "brake-disc_wheel-brake-disc_0",
+    "brake-caliper.002_wheel-brake-disc_0",
+    "brake-disc.002_wheel-brake-disc_0",
+    "brake-caliper.001_wheel-brake-disc_0",
+    "brake-disc.001_wheel-brake-disc_0",
+    "brake-caliper.003_wheel-brake-disc_0",
+    "brake-disc.003_wheel-brake-disc_0",
+    "glass-rear_Glass ext-tinted_0",
+    "glass-windshield_Glass ext_0",
+    "window-rear.l_Glass ext-tinted_0",
+    "window-front.l_Glass ext-tinted_0",
+    "window-front.r_Glass ext-tinted_0",
+    "window-rear.r_Glass ext-tinted_0",
+    "tire-low_tire-low.001_0",
+    "wheel-full_wheel-brake-disc_0",
+    "tire-low.002_tire-low.001_0",
+    "wheel-full.002_wheel-brake-disc_0",
+    "tire-low.001_tire-low.001_0",
+    "wheel-full.001_wheel-brake-disc_0",
+    "tire-low.003_tire-low.001_0",
+    "wheel-full.003_wheel-brake-disc_0"
+  ],
+  "mobile_triangles": 108189,
+  "mobile_glb_bytes": 14914212,
+  "mobile_size_gate": true,
+  "mobile_triangle_gate": false,
+  "driver_camera": {
+    "position": [
+      0.5394044518470764,
+      0.7199977040290833,
+      0.9569339752197266
+    ],
+    "rotation_euler": [
+      1.5161974430084229,
+      9.86739845387774e-09,
+      2.6914331912994385
+    ],
+    "lens_mm": 19.0
+  },
+  "wheel_anchors": [
+    {
+      "name": "tire-low_tire-low.001_0",
+      "center": [
+        0.8382173776626587,
+        -1.1567078828811646,
+        0.3804038166999817
+      ]
+    },
+    {
+      "name": "tire-low.002_tire-low.001_0",
+      "center": [
+        -0.832931637763977,
+        -1.1547104120254517,
+        0.3804038465023041
+      ]
+    },
+    {
+      "name": "tire-low.001_tire-low.001_0",
+      "center": [
+        0.8355377912521362,
+        1.7846726179122925,
+        0.3794041872024536
+      ]
+    },
+    {
+      "name": "tire-low.003_tire-low.001_0",
+      "center": [
+        -0.8403434753417969,
+        1.7861156463623047,
+        0.3794039487838745
+      ]
+    }
+  ],
+  "forward_vector": [
+    0.0,
+    1.0,
+    0.0
+  ],
+  "wheel_anchor_gate": true,
+  "gameplay_verified": false,
+  "mobile_reimport_meshes": 92,
+  "reimport_tire_count": 4,
+  "reimport_tire_gate": true,
+  "original_vehicle_meshes": 93,
+  "mobile_mesh_count_gate": false,
+  "license_text": "Model Information:\n* title:\tGeneric Sport Coup\u00e9 Car\n* source:\thttps://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882\n* author:\tM\u00e1rcio Meireles (https://sketchfab.com/marciomeireles)\n\nModel License:\n* license type:\tCC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)\n* requirements:\tAuthor must be credited. Commercial use is allowed.\n\nIf you use this 3D model in your project be sure to copy paste this credit wherever you share it:\nThis work is based on \"Generic Sport Coup\u00e9 Car\" (https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882) by M\u00e1rcio Meireles (https://sketchfab.com/marciomeireles) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+}
