@@ -56,9 +56,18 @@ if config.get('asset')=='generic_coupe':
  s.render.resolution_percentage=50
  old_samples=s.cycles.samples
  s.cycles.samples=12
- for back,height in [(.35,.30),(.50,.38),(.22,.25)]:
+ for back,height in [(.35,.30),(.50,.38),(.22,.25),(.42,.18),(.30,.42),(.55,.22)]:
   cam.location=w-direction*back+Vector((0,0,height))
   cam.rotation_euler=(direction+Vector((0,0,-.18))).to_track_quat('-Z','Y').to_euler()
+  deps=bpy.context.evaluated_depsgraph_get()
+  bpy.context.view_layer.update()
+  rays=[]
+  for x in (-.35,0,.35):
+   for y in (-.25,0,.25):
+    ray=cam.rotation_euler.to_quaternion()@Vector((x,y,-1)).normalized()
+    hit,loc,normal,index,obj,matrix=s.ray_cast(deps,cam.location,ray,distance=.12)
+    rays.append(bool(hit))
+  obstruction=sum(rays)/len(rays)
   tmp=out/'driver_candidate.png'
   s.render.filepath=str(tmp)
   bpy.ops.render.render(write_still=True)
@@ -67,8 +76,8 @@ if config.get('asset')=='generic_coupe':
   values=[max(pixels[i:i+3]) for i in range(0,len(pixels),4)]
   visible=sum(v>.035 for v in values)/len(values)
   mean=sum(values)/len(values)
-  score=visible-abs(mean-.22)*.5
-  attempts.append({'back':back,'height':height,'visible_fraction':visible,'mean':mean,'score':score})
+  score=visible-abs(mean-.22)*.5-obstruction*2
+  attempts.append({'back':back,'height':height,'visible_fraction':visible,'mean':mean,'score':score,'near_obstruction':obstruction})
   bpy.data.images.remove(im)
   if score>best:
    best=score;best_pose=(cam.location.copy(),cam.rotation_euler.copy())
@@ -78,17 +87,37 @@ if config.get('asset')=='generic_coupe':
  s.render.filepath=str(out/'driver.png')
  bpy.ops.render.render(write_still=True)
  report['camera_attempts']=attempts
- report['interior_brightness_gate']=max(a['visible_fraction'] for a in attempts)>.25
+ selected=max(attempts,key=lambda a:a['score'])
+ report['interior_brightness_gate']=selected['visible_fraction']>.25
+ report['interior_geometry_gate']=selected['near_obstruction']<.34
+ report['visual_review_required']=True
  # Preserve master asset; create a separate texture-reduced mobile candidate.
  bpy.ops.object.select_all(action='DESELECT')
- meshes=[o for o in s.objects if o.type=='MESH' and o.name!='Plane.001']
- for o in meshes: o.select_set(True)
+ meshes=[o for o in s.objects if o.type=='MESH' and o.name!='Plane.001' and o.data.materials and not any(m and m.name=='studio-floor' for m in o.data.materials)]
+ for o in meshes:
+  o.select_set(True)
+  o.data.calc_loop_triangles()
+  if len(o.data.loop_triangles)>500:
+   mod=o.modifiers.new('Mobile candidate reduction','DECIMATE')
+   mod.ratio=.5
+ deps=bpy.context.evaluated_depsgraph_get()
+ bpy.context.view_layer.update()
+ count=0
+ for o in meshes:
+  ev=o.evaluated_get(deps)
+  mesh=ev.to_mesh()
+  mesh.calc_loop_triangles()
+  count+=len(mesh.loop_triangles)
+  ev.to_mesh_clear()
+ report['mobile_triangles']=count
  for im in bpy.data.images:
-  if im.source=='FILE' and max(im.size)>2048:
-   ratio=2048/max(im.size)
+  if im.source=='FILE' and max(im.size)>1024:
+   ratio=1024/max(im.size)
    im.scale(max(1,round(im.size[0]*ratio)),max(1,round(im.size[1]*ratio)))
- bpy.ops.export_scene.gltf(filepath=str(out/'mobile.glb'),export_format='GLB',use_selection=True,export_draco_mesh_compression_enable=True)
+ bpy.ops.export_scene.gltf(filepath=str(out/'mobile.glb'),export_format='GLB',use_selection=True,export_draco_mesh_compression_enable=True,export_apply=True)
  report['mobile_glb_bytes']=(out/'mobile.glb').stat().st_size
+ report['mobile_size_gate']=report['mobile_glb_bytes']<15000000
+ report['mobile_triangle_gate']=count<=60000
  (out/'quality.json').write_text(json.dumps(report,indent=2))
 
 with zipfile.ZipFile(root/'gpu-results.zip','w',zipfile.ZIP_DEFLATED) as z:
