@@ -19,7 +19,9 @@ mult=n.new('ShaderNodeMath');mult.operation='MULTIPLY';l.new(r.outputs[0],mult.i
 cloud=n.new('ShaderNodeValToRGB');cloud.color_ramp.elements[0].position=.35;cloud.color_ramp.elements[0].color=(.42,.52,.67,1);cloud.color_ramp.elements[1].position=.72;cloud.color_ramp.elements[1].color=(2.8,2.75,2.57,1);l.new(noise.outputs['Fac'],cloud.inputs[0])
 mix=n.new('ShaderNodeMixRGB');l.new(mult.outputs[0],mix.inputs[0]);l.new(sky.outputs[0],mix.inputs[1]);l.new(cloud.outputs[0],mix.inputs[2])
 bg=n.new('ShaderNodeBackground');bg.inputs['Strength'].default_value=.42;l.new(mix.outputs[0],bg.inputs[0]);o=n.new('ShaderNodeOutputWorld');l.new(bg.outputs[0],o.inputs[0])
-bpy.ops.object.camera_add(location=(0,0,0),rotation=(math.pi/2,0,0));cam=bpy.context.object;s.camera=cam;cam.data.type='PANO';cam.data.panorama_type='EQUIRECTANGULAR'
+bpy.ops.object.camera_add(location=(0,0,0),rotation=(math.pi/2,0,0));cam=bpy.context.object;s.camera=cam;cam.data.type='PANO'
+if hasattr(cam.data,'panorama_type'): cam.data.panorama_type='EQUIRECTANGULAR'
+else: cam.data.cycles.panorama_type='EQUIRECTANGULAR'
 s.render.engine='CYCLES';s.cycles.samples=8;s.cycles.use_denoising=False
 s.render.resolution_x=2048;s.render.resolution_y=1024;s.render.resolution_percentage=100
 s.view_settings.view_transform='Standard';s.view_settings.exposure=-.8;s.render.image_settings.file_format='PNG';s.render.filepath=str(out/'daylight-sky.png')
