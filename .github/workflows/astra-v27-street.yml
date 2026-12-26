@@ -1,0 +1,25 @@
+name: Astra V27 Blender assets
+on:
+  push:
+    branches: [astra-v27-street-assets]
+    paths: ['astra-v27/**', '.github/workflows/astra-v27-street.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y blender
+      - name: Render and export
+        run: |
+          blender -b -t 4 -P astra-v27/street_assets.py -- street-output
+          test -s street-output/street-atlas.png
+          test -s street-output/street-meshes.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astra-v27-street-assets
+          path: street-output/
