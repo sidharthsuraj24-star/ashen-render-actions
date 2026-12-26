@@ -19,6 +19,8 @@ jobs:
           blender -b -t 4 -P astra-v27/street_assets.py -- street-output
           test -s street-output/street-atlas.png
           test -s street-output/street-meshes.json
+          blender -b -t 4 -P astra-v27/daylight_sky.py -- street-output
+          test -s street-output/daylight-sky.png
       - uses: actions/upload-artifact@v4
         with:
           name: astra-v27-street-assets
