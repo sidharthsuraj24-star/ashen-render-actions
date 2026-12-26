@@ -1,0 +1,21 @@
+name: Astra V28 coastal environment
+on:
+  push:
+    branches: [astra-v27-street-assets]
+    paths: ['astra-v28/**', '.github/workflows/astra-v28-coast.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y blender
+      - run: blender -b -t 4 -P astra-v28/coastal-panorama.py -- render-output
+      - run: test -s render-output/cityscape.png && test -s render-output/street-probe.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astra-v28-coastal-environment
+          path: render-output/
